@@ -1255,9 +1255,13 @@ const LD_PER_PAGE = 15;
 
 function switchArena(targetArena) {
   if (targetArena === 'A') {
-    window.location.href = window.location.protocol === 'file:'
-      ? '../../dashboard/shadow_arena_dashboard.html'
-      : 'index.html';
+    if (window.location.protocol === 'file:') {
+      window.location.href = '../../dashboard/shadow_arena_dashboard.html';
+    } else if (window.location.hostname.endsWith('github.io')) {
+      window.location.href = '/k-metrics-hub/v/0537b9074c/';
+    } else {
+      window.location.href = 'index.html';
+    }
   }
 }
 
