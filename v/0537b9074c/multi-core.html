@@ -49,10 +49,18 @@
     display: inline-block; background: #1e293b; color: #7dd3fc;
     padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-left: 6px;
   }
+  .asof-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .asof {
     background: #172554; color: #93c5fd; padding: 6px 14px; border-radius: 999px;
     font-size: 13px; font-weight: 600;
   }
+  .refresh-btn {
+    background: #0c4a6e; color: #e0f2fe; border: 1px solid #38bdf8;
+    padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; white-space: nowrap; transition: all 0.15s;
+  }
+  .refresh-btn:hover { background: #0284c7; color: #fff; }
+  .refresh-btn:active { transform: scale(0.96); }
   .commentary {
     background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
     border: 1px solid #1e3a8a; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px;
@@ -192,9 +200,12 @@
   <header>
     <div>
       <h1>🔵 Multi-Core OS — 獨立 8 賽道雙軌量化儀表板 <span class="dev-badge" id="dev-badge">💻 電腦專業版</span></h1>
-      <div class="subtitle">100% 獨立子帳本各 US$64,103 (HK$500,000) ｜ 完全隔離 COMBO2 實盤 ｜ 無紅綠障礙配色（藍升／琥珀回撤）</div>
+      <div class="subtitle">100% 獨立子帳本各 US$64,103 (HK$500,000) ｜ 完全隔離 COMBO2 實盤 ｜ 每小時自動更新</div>
     </div>
-    <div class="asof">數據截止：2026-12-17（第 1 前瞻交易日）</div>
+    <div class="asof-row">
+      <div class="asof">數據截止：2026-12-17（第 1 前瞻交易日）｜ 最後更新：2026-12-19 00:34 HKT</div>
+      <button class="refresh-btn" onclick="this.textContent='刷新中...'; if(location.protocol==='file:'){location.reload();}else{const u=new URL(location.href); u.searchParams.set('t', Date.now()); location.replace(u.toString());}">🔄 刷新</button>
+    </div>
   </header>
 
   <section class="commentary">
