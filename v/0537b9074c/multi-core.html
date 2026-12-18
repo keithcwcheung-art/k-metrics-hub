@@ -1,0 +1,1622 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Multi-Core OS — 獨立 8 賽道雙軌量化儀表板</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --border: #1f2937;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --pos: #38bdf8;
+    --neg: #f59e0b;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; }
+  .arena-bar {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;
+    padding: 8px 10px; background: #0f172a; border: 1px solid #1e293b; border-radius: 12px;
+  }
+  .arena-btn {
+    flex: 1; min-width: 200px; background: transparent; color: #94a3b8;
+    border: 1px solid #334155; padding: 9px 14px; border-radius: 9px;
+    font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; transition: all 0.15s;
+  }
+  .arena-btn:hover { border-color: #38bdf8; color: #e2e8f0; }
+  .arena-btn.active {
+    background: linear-gradient(135deg, #1d4ed8, #0284c7);
+    color: #fff; border-color: #38bdf8;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap;
+    gap: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 14px;
+  }
+  h1 { margin: 0; font-size: 22px; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .dev-badge {
+    display: inline-block; background: #1e293b; color: #7dd3fc;
+    padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-left: 6px;
+  }
+  .asof {
+    background: #172554; color: #93c5fd; padding: 6px 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 600;
+  }
+  .commentary {
+    background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+    border: 1px solid #1e3a8a; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px;
+  }
+  .commentary h2 { margin: 0 0 10px 0; font-size: 15px; color: #93c5fd; }
+  .commentary ul { margin: 0; padding-left: 18px; line-height: 1.75; font-size: 13.5px; color: #e2e8f0; }
+  .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
+  .tab-btn {
+    background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+    padding: 10px 18px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn.active { background: #1d4ed8; color: #fff; border-color: #3b82f6; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px 0; font-size: 15px; color: #f3f4f6; }
+  .kpi-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; }
+  .kpi-val { font-size: 22px; font-weight: 700; margin-top: 6px; }
+  .kpi-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-2 .card { margin-bottom: 0; }
+  .grid-3-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .grid-cards .card { margin-bottom: 0; }
+  .exp-card p { margin: 6px 0; font-size: 13px; line-height: 1.6; color: #cbd5e1; }
+  @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+  .chart-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+  .chart-head h2 { margin: 0; font-size: 15px; }
+  .chart-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .mode-btn {
+    background: #0b1220; border: 1px solid #334155; color: #9ca3af;
+    border-radius: 6px; padding: 4px 10px; font-size: 11.5px; cursor: pointer; font-weight: 600;
+  }
+  .mode-btn.active { background: #1e293b; border-color: #38bdf8; color: #f8fafc; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+  .leg-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #0b1220; border: 1px solid #1f2937; border-radius: 999px;
+    padding: 3px 10px; cursor: pointer; user-select: none; color: #e5e7eb; font-size: 11.5px; font-weight: 600;
+  }
+  .leg-pill.off { opacity: 0.35; text-decoration: line-through; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; flex-shrink: 0; }
+  .chart-box { position: relative; width: 100%; height: 325px; }
+  svg.chart { width: 100%; height: 100%; overflow: visible; display: block; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: rgba(11, 18, 32, 0.96);
+    border: 1px solid #38bdf8; border-radius: 8px; padding: 8px 11px;
+    font-size: 12px; line-height: 1.55; display: none; z-index: 20; white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+  th { color: var(--muted); font-size: 11.5px; font-weight: 600; text-transform: uppercase; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .rank-badge { display: inline-block; background: #1e293b; color: #e2e8f0; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+  .name-cell { display: flex; align-items: center; gap: 8px; }
+  .sym { font-weight: 700; color: #f8fafc; }
+  .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .note-cell { font-size: 12px; color: #cbd5e1; max-width: 290px; }
+  .pos { color: var(--pos); } .neg { color: var(--neg); } .warn { color: var(--warn); }
+  .grad-item { margin-bottom: 11px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; gap: 6px; }
+  .bar-track { height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: #1e293b; color: #94a3b8; white-space: nowrap; }
+  .tag.ok { background: #0c4a6e; color: #7dd3fc; font-weight: 600; }
+  .tag.warn-tag { background: #451a03; color: #fbbf24; font-weight: 600; }
+  .ctrl-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  select.c2-sel { background: #0f172a; color: #f8fafc; border: 1px solid #334155; padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+  .pill { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .pill.active { background: #1d4ed8; color: #fff; border-color: #3b82f6; }
+  .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .pager button { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .pager button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .mobile-only { display: none; } .desktop-only { display: block; }
+  .m-rank-card { background: #0b1220; border: 1px solid #1f2937; border-radius: 10px; padding: 12px 13px; margin-bottom: 10px; }
+  .m-rank-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+  .m-rank-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; border-top: 1px solid #1e293b; border-bottom: 1px solid #1e293b; padding: 8px 0; font-size: 11.5px; text-align: center; }
+  .m-rank-metrics span { display: block; color: var(--muted); font-size: 10.5px; margin-bottom: 2px; }
+  .m-rank-note { margin-top: 8px; font-size: 11.5px; color: #cbd5e1; line-height: 1.45; }
+  .m-trade-card { background: #0b1220; border: 1px solid #1f2937; border-radius: 10px; padding: 11px 12px; margin-bottom: 8px; font-size: 12px; }
+  .m-trade-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .m-trade-meta { color: #94a3b8; font-size: 11px; line-height: 1.5; }
+  footer { margin-top: 16px; color: var(--muted); font-size: 12px; text-align: center; }
+  @media (max-width: 768px) {
+    body { padding: 12px 10px 78px 10px; overflow-x: hidden; }
+    .wrap { max-width: 100%; overflow-x: hidden; }
+    .arena-btn { min-width: 0; font-size: 12px; padding: 8px 10px; }
+    h1 { font-size: 17px; line-height: 1.3; }
+    .subtitle { font-size: 11.5px; line-height: 1.45; }
+    .asof { font-size: 11.5px; padding: 4px 10px; }
+    .commentary { padding: 12px 14px; margin-bottom: 12px; }
+    .commentary ul { font-size: 12.5px; line-height: 1.6; padding-left: 16px; }
+    .tabs {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+      background: rgba(11, 18, 32, 0.96); border-top: 1px solid #1f2937; backdrop-filter: blur(10px); gap: 8px;
+    }
+    .tab-btn { flex: 1; padding: 9px 6px; font-size: 12px; text-align: center; border-radius: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpis { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+    .card { padding: 12px 13px; border-radius: 10px; }
+    .kpi-label { font-size: 10.5px; }
+    .kpi-val { font-size: 17px; margin-top: 4px; word-break: break-word; }
+    .grid-cards, .grid-3-cards { grid-template-columns: 1fr; gap: 10px; }
+    .chart-box { height: 245px; }
+    .chart-head h2 { font-size: 13.5px; }
+    .mode-btn { padding: 4px 8px; font-size: 11px; }
+    .leg-pill { padding: 3px 8px; font-size: 11px; }
+    .desktop-only { display: none !important; }
+    .mobile-only { display: block !important; }
+    select.c2-sel { width: 100%; font-size: 13px; padding: 8px 10px; }
+    th, td { padding: 8px 6px; font-size: 11.5px; }
+    .tooltip { font-size: 11px; padding: 6px 8px; max-width: 90vw; white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="arena-bar">
+    <button class="arena-btn" onclick="switchArena('A')">🏁 擂台 A：原 8 強 (COMBO2 + ARES)</button>
+    <button class="arena-btn active">🔵 擂台 B：新 8 賽道 (Multi-Core OS)</button>
+  </nav>
+
+  <header>
+    <div>
+      <h1>🔵 Multi-Core OS — 獨立 8 賽道雙軌量化儀表板 <span class="dev-badge" id="dev-badge">💻 電腦專業版</span></h1>
+      <div class="subtitle">100% 獨立子帳本各 US$64,103 (HK$500,000) ｜ 完全隔離 COMBO2 實盤 ｜ 無紅綠障礙配色（藍升／琥珀回撤）</div>
+    </div>
+    <div class="asof">數據截止：2026-12-17（第 1 前瞻交易日）</div>
+  </header>
+
+  <section class="commentary">
+    <h2>📝 今日白話戰報與智能點評</h2>
+    <ul><li><strong>今日防守主導：</strong>8 條賽道入面有 <strong>7/8 條</strong> 正自動揸緊 BIL 短債收息避險；另外 CTA 則：跨資產順勢持倉：UUP 150%（合計 1.50x）。</li><li><strong>前瞻第 1/30 交易日賽況：</strong>暫時由 <strong>IBS_2X</strong> 領先（累計 <span class='pos'>+8.77%</span>，淨值 US$69,724），最穩防守為 <strong>IBS_2X</strong>（回撤 +0.00%）。</li><li><strong>🔵 風控健康（8/8 全部正常）：</strong>全部 8 條獨立賽道皆安全處於 -15% 熔斷線之上，目前以 <strong>DRY-RUN 安全模式</strong>運行，100% 唔會干擾你個 COMBO2 實盤。</li><li><strong>11 年長期參照（2x 黃金甜區）：</strong>40% HAA_2X + 30% IBS_2X + 30% CTA 實測 11 年年化 <span class='pos'>+20.39%</span>、最大回撤 <span class='warn'>-16.54%</span>、Sharpe <strong>1.41</strong>（2022 熊市 +14.69%）。</li></ul>
+  </section>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('live', this)"><span class="desktop-only">🏁 實盤前瞻賽馬 (獨立 CSV 帳本 &amp; 下單預覽)</span><span class="mobile-only">🏁 實盤賽馬</span></button>
+    <button class="tab-btn" onclick="switchTab('backtest', this)"><span class="desktop-only">📚 11 年歷史回測 (對數圖表 &amp; 白話說明)</span><span class="mobile-only">📚 11年回測</span></button>
+    <button class="tab-btn" onclick="switchTab('ledger', this)"><span class="desktop-only">🧾 獨立帳本紀錄 (C2 風格下拉查詢)</span><span class="mobile-only">🧾 獨立帳本</span></button>
+  </div>
+
+  <!-- TAB 1: LIVE FORWARD LEADERBOARD & ORDERS -->
+  <div id="tab-live" class="tab-pane active">
+    <section class="kpis">
+      <div class="card">
+        <div class="kpi-label">前瞻領先賽道 (Leader)</div>
+        <div class="kpi-val pos">IBS_2X</div>
+        <div class="kpi-sub">累計 +8.77% ｜ 淨值 US$69,724.41</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">最穩防守 (Lowest DD)</div>
+        <div class="kpi-val">IBS_2X</div>
+        <div class="kpi-sub">目前回撤 +0.00%</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">前瞻累積交易日</div>
+        <div class="kpi-val">1 / 30 日</div>
+        <div class="kpi-sub">跑滿 30 個交易日即可同擂台 A 總決賽</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">獨立帳本與熔斷狀態</div>
+        <div class="kpi-val" style="color:#38bdf8">8 / 8 正常</div>
+        <div class="kpi-sub">DRY-RUN 安全模式 ｜ -15% 回撤線守衛中</div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="chart-head">
+          <h2>📈 前瞻實戰賽馬曲線（點標籤開關）</h2>
+          <div class="chart-tools">
+            <button class="mode-btn active" id="btn-live-pct" onclick="setChartMode('live','pct')">% 回報</button>
+            <button class="mode-btn" id="btn-live-usd" onclick="setChartMode('live','usd')">$ 淨值</button>
+            <button class="mode-btn" id="btn-live-core" onclick="togglePreset('live')">精選 4 強</button>
+          </div>
+        </div>
+        <div class="legend" id="legend-live"></div>
+        <div class="chart-box" id="box-live">
+          <svg class="chart" id="svg-live"></svg>
+          <div class="tooltip" id="tip-live"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>🛡️ 30 日前瞻進度 &amp; -15% 熔斷餘額</h2>
+        
+            <div class="grad-item">
+              <div class="bar-label">
+                <span><span class="dot" style="background:#c084fc"></span> <strong>IBS_2X</strong> <span class="sub">(BIL:100%)</span></span>
+                <span>第 1/30 日 · 離熔斷 <strong class="pos">+15.0%</strong></span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:6%;background:#c084fc"></div></div>
+            </div>
+            
+            <div class="grad-item">
+              <div class="bar-label">
+                <span><span class="dot" style="background:#a78bfa"></span> <strong>IBS_1X</strong> <span class="sub">(BIL:100%)</span></span>
+                <span>第 1/30 日 · 離熔斷 <strong class="pos">+15.0%</strong></span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:6%;background:#a78bfa"></div></div>
+            </div>
+            
+            <div class="grad-item">
+              <div class="bar-label">
+                <span><span class="dot" style="background:#f472b6"></span> <strong>IBS_XGB</strong> <span class="sub">(BIL:100%)</span></span>
+                <span>第 1/30 日 · 離熔斷 <strong class="pos">+15.0%</strong></span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:6%;background:#f472b6"></div></div>
+            </div>
+            
+            <div class="grad-item">
+              <div class="bar-label">
+                <span><span class="dot" style="background:#38bdf8"></span> <strong>HAA_1X</strong> <span class="sub">(BIL:100%)</span></span>
+                <span>第 1/30 日 · 離熔斷 <strong class="pos">+15.0%</strong></span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:6%;background:#38bdf8"></div></div>
+            </div>
+            
+            <div class="grad-item">
+              <div class="bar-label">
+                <span><span class="dot" style="background:#60a5fa"></span> <strong>HAA_2X</strong> <span class="sub">(BIL:100%)</span></span>
+                <span>第 1/30 日 · 離熔斷 <strong class="pos">+15.0%</strong></span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:6%;background:#60a5fa"></div></div>
+            </div>
+            
+            <div class="grad-item">
+              <div class="bar-label">
+                <span><span class="dot" style="background:#eab308"></span> <strong>FUT_GOLD</strong> <span class="sub">(BIL:100%)</span></span>
+                <span>第 1/30 日 · 離熔斷 <strong class="pos">+15.0%</strong></span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:6%;background:#eab308"></div></div>
+            </div>
+            
+            <div class="grad-item">
+              <div class="bar-label">
+                <span><span class="dot" style="background:#06b6d4"></span> <strong>FUT_ATR</strong> <span class="sub">(BIL:100%)</span></span>
+                <span>第 1/30 日 · 離熔斷 <strong class="pos">+15.0%</strong></span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:6%;background:#06b6d4"></div></div>
+            </div>
+            
+            <div class="grad-item">
+              <div class="bar-label">
+                <span><span class="dot" style="background:#f59e0b"></span> <strong>CTA</strong> <span class="sub">(UUP:150%)</span></span>
+                <span>第 1/30 日 · 離熔斷 <strong class="pos">+14.2%</strong></span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:6%;background:#f59e0b"></div></div>
+            </div>
+            
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>🏆 8 賽道前瞻績效排行榜（各自獨立子帳本）</h2>
+      <div class="desktop-only" style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>排名</th><th>賽道 / 策略</th><th class="num">最新淨值</th><th class="num">累計回報</th>
+              <th class="num">單日盈虧</th><th class="num">目前回撤</th><th class="num">離 -15% 熔斷</th>
+              <th>狀態</th><th>目標倉位</th><th>白話即時狀態</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="rank-badge">#1</span></td>
+              <td>
+                <div class="name-cell">
+                  <span class="dot" style="background:#c084fc"></span>
+                  <div>
+                    <div class="sym">IBS_2X</div>
+                    <div class="sub">MR-IBS+RSI(2) 2x (QLD/BIL)</div>
+                  </div>
+                </div>
+              </td>
+              <td class="num"><strong>US$69,724.41</strong></td>
+              <td class="num pos"><strong>+8.77%</strong></td>
+              <td class="num pos">+5,621.41 (+8.77%)</td>
+              <td class="num warn">+0.00%</td>
+              <td class="num pos">+15.00%</td>
+              <td><span class="tag ok">🔵 ACTIVE</span></td>
+              <td><strong>BIL:100%</strong></td>
+              <td class="note-cell">空倉收息中：100% 泊喺 BIL 短債，等 QQQ 出現恐慌急跌先出手</td>
+            </tr>
+            
+            <tr>
+              <td><span class="rank-badge">#2</span></td>
+              <td>
+                <div class="name-cell">
+                  <span class="dot" style="background:#a78bfa"></span>
+                  <div>
+                    <div class="sym">IBS_1X</div>
+                    <div class="sub">MR-IBS+RSI(2) 1x (QQQ/BIL)</div>
+                  </div>
+                </div>
+              </td>
+              <td class="num"><strong>US$66,893.20</strong></td>
+              <td class="num pos"><strong>+4.35%</strong></td>
+              <td class="num pos">+2,790.20 (+4.35%)</td>
+              <td class="num warn">+0.00%</td>
+              <td class="num pos">+15.00%</td>
+              <td><span class="tag ok">🔵 ACTIVE</span></td>
+              <td><strong>BIL:100%</strong></td>
+              <td class="note-cell">空倉收息中：100% 泊喺 BIL 短債，等 QQQ 出現恐慌急跌先出手</td>
+            </tr>
+            
+            <tr>
+              <td><span class="rank-badge">#3</span></td>
+              <td>
+                <div class="name-cell">
+                  <span class="dot" style="background:#f472b6"></span>
+                  <div>
+                    <div class="sym">IBS_XGB</div>
+                    <div class="sub">MR_IBS_XGB (Walk-Forward ML)</div>
+                  </div>
+                </div>
+              </td>
+              <td class="num"><strong>US$66,893.20</strong></td>
+              <td class="num pos"><strong>+4.35%</strong></td>
+              <td class="num pos">+2,790.20 (+4.35%)</td>
+              <td class="num warn">+0.00%</td>
+              <td class="num pos">+15.00%</td>
+              <td><span class="tag ok">🔵 ACTIVE</span></td>
+              <td><strong>BIL:100%</strong></td>
+              <td class="note-cell">AI 把關待命：目前 100% 泊喺 BIL 收息（Filtered 2 knife trades）</td>
+            </tr>
+            
+            <tr>
+              <td><span class="rank-badge">#4</span></td>
+              <td>
+                <div class="name-cell">
+                  <span class="dot" style="background:#38bdf8"></span>
+                  <div>
+                    <div class="sym">HAA_1X</div>
+                    <div class="sub">HAA Simple 1x (SPY/IEF/BIL)</div>
+                  </div>
+                </div>
+              </td>
+              <td class="num"><strong>US$64,103.00</strong></td>
+              <td class="num pos"><strong>+0.00%</strong></td>
+              <td class="num pos">+0.00 (+0.00%)</td>
+              <td class="num warn">+0.00%</td>
+              <td class="num pos">+15.00%</td>
+              <td><span class="tag ok">🔵 ACTIVE</span></td>
+              <td><strong>BIL:100%</strong></td>
+              <td class="note-cell">防禦避險中：100% 揸 BIL 短債收息（金絲雀 TIP / SPY 偏弱，保護本金為先）</td>
+            </tr>
+            
+            <tr>
+              <td><span class="rank-badge">#5</span></td>
+              <td>
+                <div class="name-cell">
+                  <span class="dot" style="background:#60a5fa"></span>
+                  <div>
+                    <div class="sym">HAA_2X</div>
+                    <div class="sub">HAA Leveraged 2x (SSO/IEF/BIL)</div>
+                  </div>
+                </div>
+              </td>
+              <td class="num"><strong>US$64,103.00</strong></td>
+              <td class="num pos"><strong>+0.00%</strong></td>
+              <td class="num pos">+0.00 (+0.00%)</td>
+              <td class="num warn">+0.00%</td>
+              <td class="num pos">+15.00%</td>
+              <td><span class="tag ok">🔵 ACTIVE</span></td>
+              <td><strong>BIL:100%</strong></td>
+              <td class="note-cell">防禦避險中：100% 揸 BIL 短債收息（金絲雀 TIP / SPY 偏弱，保護本金為先）</td>
+            </tr>
+            
+            <tr>
+              <td><span class="rank-badge">#6</span></td>
+              <td>
+                <div class="name-cell">
+                  <span class="dot" style="background:#eab308"></span>
+                  <div>
+                    <div class="sym">FUT_GOLD</div>
+                    <div class="sub">FUT_GOLD_REGIME (GC&amp;ZN&gt;0)</div>
+                  </div>
+                </div>
+              </td>
+              <td class="num"><strong>US$64,103.00</strong></td>
+              <td class="num pos"><strong>+0.00%</strong></td>
+              <td class="num pos">+0.00 (+0.00%)</td>
+              <td class="num warn">+0.00%</td>
+              <td class="num pos">+15.00%</td>
+              <td><span class="tag ok">🔵 ACTIVE</span></td>
+              <td><strong>BIL:100%</strong></td>
+              <td class="note-cell">空倉收息中：黃金與美債未同時走強，100% 揸 BIL 等下次共振</td>
+            </tr>
+            
+            <tr>
+              <td><span class="rank-badge">#7</span></td>
+              <td>
+                <div class="name-cell">
+                  <span class="dot" style="background:#06b6d4"></span>
+                  <div>
+                    <div class="sym">FUT_ATR</div>
+                    <div class="sub">FUT_ATR_RUBBERBAND (ES+NQ)</div>
+                  </div>
+                </div>
+              </td>
+              <td class="num"><strong>US$64,103.00</strong></td>
+              <td class="num pos"><strong>+0.00%</strong></td>
+              <td class="num pos">+0.00 (+0.00%)</td>
+              <td class="num warn">+0.00%</td>
+              <td class="num pos">+15.00%</td>
+              <td><span class="tag ok">🔵 ACTIVE</span></td>
+              <td><strong>BIL:100%</strong></td>
+              <td class="note-cell">橡筋未拉盡：今日維持空倉收 BIL 息（92% 時間耐心等待）</td>
+            </tr>
+            
+            <tr>
+              <td><span class="rank-badge">#8</span></td>
+              <td>
+                <div class="name-cell">
+                  <span class="dot" style="background:#f59e0b"></span>
+                  <div>
+                    <div class="sym">CTA</div>
+                    <div class="sub">CTA Multi-Asset Trend (VT10)</div>
+                  </div>
+                </div>
+              </td>
+              <td class="num"><strong>US$63,598.58</strong></td>
+              <td class="num neg"><strong>-0.79%</strong></td>
+              <td class="num neg">-504.42 (-0.79%)</td>
+              <td class="num warn">-0.79%</td>
+              <td class="num pos">+14.21%</td>
+              <td><span class="tag ok">🔵 ACTIVE</span></td>
+              <td><strong>UUP:150%</strong></td>
+              <td class="note-cell">跨資產順勢持倉：UUP 150%（合計 1.50x）</td>
+            </tr>
+            </tbody>
+        </table>
+      </div>
+      <div class="mobile-only">
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell">
+                  <span class="rank-badge">#1</span>
+                  <span class="dot" style="background:#c084fc"></span>
+                  <div>
+                    <div class="sym">IBS_2X</div>
+                    <div class="sub">BIL:100%</div>
+                  </div>
+                </div>
+                <div style="text-align:right">
+                  <div class="pos" style="font-size:17px;font-weight:800">+8.77%</div>
+                  <div class="sub">US$69,724</div>
+                </div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>今日盈虧</span><strong class="pos">+5,621</strong></div>
+                <div><span>目前回撤</span><strong class="warn">+0.00%</strong></div>
+                <div><span>離熔斷線</span><strong class="pos">+15.0%</strong></div>
+                <div><span>狀態</span><strong>ACTIVE</strong></div>
+              </div>
+              <div class="m-rank-note">空倉收息中：100% 泊喺 BIL 短債，等 QQQ 出現恐慌急跌先出手</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell">
+                  <span class="rank-badge">#2</span>
+                  <span class="dot" style="background:#a78bfa"></span>
+                  <div>
+                    <div class="sym">IBS_1X</div>
+                    <div class="sub">BIL:100%</div>
+                  </div>
+                </div>
+                <div style="text-align:right">
+                  <div class="pos" style="font-size:17px;font-weight:800">+4.35%</div>
+                  <div class="sub">US$66,893</div>
+                </div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>今日盈虧</span><strong class="pos">+2,790</strong></div>
+                <div><span>目前回撤</span><strong class="warn">+0.00%</strong></div>
+                <div><span>離熔斷線</span><strong class="pos">+15.0%</strong></div>
+                <div><span>狀態</span><strong>ACTIVE</strong></div>
+              </div>
+              <div class="m-rank-note">空倉收息中：100% 泊喺 BIL 短債，等 QQQ 出現恐慌急跌先出手</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell">
+                  <span class="rank-badge">#3</span>
+                  <span class="dot" style="background:#f472b6"></span>
+                  <div>
+                    <div class="sym">IBS_XGB</div>
+                    <div class="sub">BIL:100%</div>
+                  </div>
+                </div>
+                <div style="text-align:right">
+                  <div class="pos" style="font-size:17px;font-weight:800">+4.35%</div>
+                  <div class="sub">US$66,893</div>
+                </div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>今日盈虧</span><strong class="pos">+2,790</strong></div>
+                <div><span>目前回撤</span><strong class="warn">+0.00%</strong></div>
+                <div><span>離熔斷線</span><strong class="pos">+15.0%</strong></div>
+                <div><span>狀態</span><strong>ACTIVE</strong></div>
+              </div>
+              <div class="m-rank-note">AI 把關待命：目前 100% 泊喺 BIL 收息（Filtered 2 knife trades）</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell">
+                  <span class="rank-badge">#4</span>
+                  <span class="dot" style="background:#38bdf8"></span>
+                  <div>
+                    <div class="sym">HAA_1X</div>
+                    <div class="sub">BIL:100%</div>
+                  </div>
+                </div>
+                <div style="text-align:right">
+                  <div class="pos" style="font-size:17px;font-weight:800">+0.00%</div>
+                  <div class="sub">US$64,103</div>
+                </div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>今日盈虧</span><strong class="pos">+0</strong></div>
+                <div><span>目前回撤</span><strong class="warn">+0.00%</strong></div>
+                <div><span>離熔斷線</span><strong class="pos">+15.0%</strong></div>
+                <div><span>狀態</span><strong>ACTIVE</strong></div>
+              </div>
+              <div class="m-rank-note">防禦避險中：100% 揸 BIL 短債收息（金絲雀 TIP / SPY 偏弱，保護本金為先）</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell">
+                  <span class="rank-badge">#5</span>
+                  <span class="dot" style="background:#60a5fa"></span>
+                  <div>
+                    <div class="sym">HAA_2X</div>
+                    <div class="sub">BIL:100%</div>
+                  </div>
+                </div>
+                <div style="text-align:right">
+                  <div class="pos" style="font-size:17px;font-weight:800">+0.00%</div>
+                  <div class="sub">US$64,103</div>
+                </div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>今日盈虧</span><strong class="pos">+0</strong></div>
+                <div><span>目前回撤</span><strong class="warn">+0.00%</strong></div>
+                <div><span>離熔斷線</span><strong class="pos">+15.0%</strong></div>
+                <div><span>狀態</span><strong>ACTIVE</strong></div>
+              </div>
+              <div class="m-rank-note">防禦避險中：100% 揸 BIL 短債收息（金絲雀 TIP / SPY 偏弱，保護本金為先）</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell">
+                  <span class="rank-badge">#6</span>
+                  <span class="dot" style="background:#eab308"></span>
+                  <div>
+                    <div class="sym">FUT_GOLD</div>
+                    <div class="sub">BIL:100%</div>
+                  </div>
+                </div>
+                <div style="text-align:right">
+                  <div class="pos" style="font-size:17px;font-weight:800">+0.00%</div>
+                  <div class="sub">US$64,103</div>
+                </div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>今日盈虧</span><strong class="pos">+0</strong></div>
+                <div><span>目前回撤</span><strong class="warn">+0.00%</strong></div>
+                <div><span>離熔斷線</span><strong class="pos">+15.0%</strong></div>
+                <div><span>狀態</span><strong>ACTIVE</strong></div>
+              </div>
+              <div class="m-rank-note">空倉收息中：黃金與美債未同時走強，100% 揸 BIL 等下次共振</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell">
+                  <span class="rank-badge">#7</span>
+                  <span class="dot" style="background:#06b6d4"></span>
+                  <div>
+                    <div class="sym">FUT_ATR</div>
+                    <div class="sub">BIL:100%</div>
+                  </div>
+                </div>
+                <div style="text-align:right">
+                  <div class="pos" style="font-size:17px;font-weight:800">+0.00%</div>
+                  <div class="sub">US$64,103</div>
+                </div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>今日盈虧</span><strong class="pos">+0</strong></div>
+                <div><span>目前回撤</span><strong class="warn">+0.00%</strong></div>
+                <div><span>離熔斷線</span><strong class="pos">+15.0%</strong></div>
+                <div><span>狀態</span><strong>ACTIVE</strong></div>
+              </div>
+              <div class="m-rank-note">橡筋未拉盡：今日維持空倉收 BIL 息（92% 時間耐心等待）</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell">
+                  <span class="rank-badge">#8</span>
+                  <span class="dot" style="background:#f59e0b"></span>
+                  <div>
+                    <div class="sym">CTA</div>
+                    <div class="sub">UUP:150%</div>
+                  </div>
+                </div>
+                <div style="text-align:right">
+                  <div class="neg" style="font-size:17px;font-weight:800">-0.79%</div>
+                  <div class="sub">US$63,599</div>
+                </div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>今日盈虧</span><strong class="neg">-504</strong></div>
+                <div><span>目前回撤</span><strong class="warn">-0.79%</strong></div>
+                <div><span>離熔斷線</span><strong class="pos">+14.2%</strong></div>
+                <div><span>狀態</span><strong>ACTIVE</strong></div>
+              </div>
+              <div class="m-rank-note">跨資產順勢持倉：UUP 150%（合計 1.50x）</div>
+            </div>
+            </div>
+    </section>
+
+    <section class="card">
+      <h2>📋 今日預計下單明細（DRY-RUN 安全模擬 · ±15bps 限價保護）</h2>
+      
+        <div class="desktop-only" style="overflow-x:auto">
+          <table>
+            <thead><tr><th>賽道</th><th>類型</th><th>動作 / 數量</th><th>標的 / 交易所</th><th class="num">參考價</th><th class="num">±15bps 保護限價</th><th class="num">預計金額 (USD)</th></tr></thead>
+            <tbody>
+                <tr>
+                  <td><strong>HAA_1X</strong></td>
+                  <td>ETF</td>
+                  <td class="pos"><strong>BUY 700</strong></td>
+                  <td><strong>BIL</strong> <span class="sub">(ARCA)</span></td>
+                  <td class="num">$91.54</td>
+                  <td class="num">$91.68</td>
+                  <td class="num">$64,078</td>
+                </tr>
+                
+                <tr>
+                  <td><strong>HAA_2X</strong></td>
+                  <td>ETF</td>
+                  <td class="pos"><strong>BUY 700</strong></td>
+                  <td><strong>BIL</strong> <span class="sub">(ARCA)</span></td>
+                  <td class="num">$91.54</td>
+                  <td class="num">$91.68</td>
+                  <td class="num">$64,078</td>
+                </tr>
+                
+                <tr>
+                  <td><strong>IBS_1X</strong></td>
+                  <td>ETF</td>
+                  <td class="pos"><strong>BUY 730</strong></td>
+                  <td><strong>BIL</strong> <span class="sub">(ARCA)</span></td>
+                  <td class="num">$91.54</td>
+                  <td class="num">$91.68</td>
+                  <td class="num">$66,824</td>
+                </tr>
+                
+                <tr>
+                  <td><strong>IBS_2X</strong></td>
+                  <td>ETF</td>
+                  <td class="pos"><strong>BUY 761</strong></td>
+                  <td><strong>BIL</strong> <span class="sub">(ARCA)</span></td>
+                  <td class="num">$91.54</td>
+                  <td class="num">$91.68</td>
+                  <td class="num">$69,662</td>
+                </tr>
+                
+                <tr>
+                  <td><strong>CTA</strong></td>
+                  <td>ETF</td>
+                  <td class="pos"><strong>BUY 3,144</strong></td>
+                  <td><strong>UUP</strong> <span class="sub">(ARCA)</span></td>
+                  <td class="num">$30.34</td>
+                  <td class="num">$30.39</td>
+                  <td class="num">$95,389</td>
+                </tr>
+                
+                <tr>
+                  <td><strong>FUT_GOLD</strong></td>
+                  <td>ETF</td>
+                  <td class="pos"><strong>BUY 700</strong></td>
+                  <td><strong>BIL</strong> <span class="sub">(ARCA)</span></td>
+                  <td class="num">$91.54</td>
+                  <td class="num">$91.68</td>
+                  <td class="num">$64,078</td>
+                </tr>
+                
+                <tr>
+                  <td><strong>FUT_ATR</strong></td>
+                  <td>ETF</td>
+                  <td class="pos"><strong>BUY 700</strong></td>
+                  <td><strong>BIL</strong> <span class="sub">(ARCA)</span></td>
+                  <td class="num">$91.54</td>
+                  <td class="num">$91.68</td>
+                  <td class="num">$64,078</td>
+                </tr>
+                
+                <tr>
+                  <td><strong>IBS_XGB</strong></td>
+                  <td>ETF</td>
+                  <td class="pos"><strong>BUY 730</strong></td>
+                  <td><strong>BIL</strong> <span class="sub">(ARCA)</span></td>
+                  <td class="num">$91.54</td>
+                  <td class="num">$91.68</td>
+                  <td class="num">$66,824</td>
+                </tr>
+                </tbody>
+          </table>
+        </div>
+        <div class="mobile-only">
+                <div class="m-trade-card">
+                  <div class="m-trade-top">
+                    <div><strong>[HAA_1X]</strong> BUY 700 BIL</div>
+                    <strong class="pos">$64,078</strong>
+                  </div>
+                  <div class="m-trade-meta">參考價 $91.54 ｜ 保護限價 $91.68 (ARCA)</div>
+                </div>
+                
+                <div class="m-trade-card">
+                  <div class="m-trade-top">
+                    <div><strong>[HAA_2X]</strong> BUY 700 BIL</div>
+                    <strong class="pos">$64,078</strong>
+                  </div>
+                  <div class="m-trade-meta">參考價 $91.54 ｜ 保護限價 $91.68 (ARCA)</div>
+                </div>
+                
+                <div class="m-trade-card">
+                  <div class="m-trade-top">
+                    <div><strong>[IBS_1X]</strong> BUY 730 BIL</div>
+                    <strong class="pos">$66,824</strong>
+                  </div>
+                  <div class="m-trade-meta">參考價 $91.54 ｜ 保護限價 $91.68 (ARCA)</div>
+                </div>
+                
+                <div class="m-trade-card">
+                  <div class="m-trade-top">
+                    <div><strong>[IBS_2X]</strong> BUY 761 BIL</div>
+                    <strong class="pos">$69,662</strong>
+                  </div>
+                  <div class="m-trade-meta">參考價 $91.54 ｜ 保護限價 $91.68 (ARCA)</div>
+                </div>
+                
+                <div class="m-trade-card">
+                  <div class="m-trade-top">
+                    <div><strong>[CTA]</strong> BUY 3,144 UUP</div>
+                    <strong class="pos">$95,389</strong>
+                  </div>
+                  <div class="m-trade-meta">參考價 $30.34 ｜ 保護限價 $30.39 (ARCA)</div>
+                </div>
+                
+                <div class="m-trade-card">
+                  <div class="m-trade-top">
+                    <div><strong>[FUT_GOLD]</strong> BUY 700 BIL</div>
+                    <strong class="pos">$64,078</strong>
+                  </div>
+                  <div class="m-trade-meta">參考價 $91.54 ｜ 保護限價 $91.68 (ARCA)</div>
+                </div>
+                
+                <div class="m-trade-card">
+                  <div class="m-trade-top">
+                    <div><strong>[FUT_ATR]</strong> BUY 700 BIL</div>
+                    <strong class="pos">$64,078</strong>
+                  </div>
+                  <div class="m-trade-meta">參考價 $91.54 ｜ 保護限價 $91.68 (ARCA)</div>
+                </div>
+                
+                <div class="m-trade-card">
+                  <div class="m-trade-top">
+                    <div><strong>[IBS_XGB]</strong> BUY 730 BIL</div>
+                    <strong class="pos">$66,824</strong>
+                  </div>
+                  <div class="m-trade-meta">參考價 $91.54 ｜ 保護限價 $91.68 (ARCA)</div>
+                </div>
+                </div>
+        
+    </section>
+  </div>
+
+  <!-- TAB 2: 11-YEAR BACKTEST & EXPLAINERS -->
+  <div id="tab-backtest" class="tab-pane">
+    <section class="card">
+      <div class="chart-head">
+        <h2>📈 11 年歷史累計回報曲線（2016–2026 · 支援對數刻度比較斜率）</h2>
+        <div class="chart-tools">
+          <button class="mode-btn active" id="btn-bt-pct" onclick="setChartMode('bt','pct')">% 回報</button>
+          <button class="mode-btn" id="btn-bt-usd" onclick="setChartMode('bt','usd')">$ 淨值</button>
+          <button class="mode-btn" id="btn-bt-log" onclick="toggleLogScale('bt')">對數刻度 (Log)</button>
+          <button class="mode-btn" id="btn-bt-core" onclick="togglePreset('bt')">精選 4 強</button>
+        </div>
+      </div>
+      <div class="legend" id="legend-bt"></div>
+      <div class="chart-box" id="box-bt">
+        <svg class="chart" id="svg-bt"></svg>
+        <div class="tooltip" id="tip-bt"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>📚 8 賽道完全獨立 11 年驗收成績表（2016–2026）</h2>
+      <div class="desktop-only" style="overflow-x:auto">
+        <table>
+          <thead><tr><th>獨立賽道</th><th class="num">CAGR</th><th class="num">MaxDD</th><th class="num">Sharpe</th><th class="num">2022熊市</th><th class="num">前/後半Sh</th><th class="num">5x壓測Sh</th><th>白話解說 / 最新訊號</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="dot" style="background:#38bdf8"></span><strong>HAA_1X</strong><div class="sub">HAA Simple 1x (SPY/IEF/BIL)</div></td>
+              <td class="num pos"><strong>+14.86%</strong></td>
+              <td class="num warn">-12.44%</td>
+              <td class="num"><strong>1.26</strong></td>
+              <td class="num pos">+1.87%</td>
+              <td class="num">1.40 / 1.14</td>
+              <td class="num">1.16</td>
+              <td class="note-cell">防禦避險中：100% 揸 BIL 短債收息（金絲雀 TIP / SPY 偏弱，保護本金為先）</td>
+            </tr>
+            
+            <tr>
+              <td><span class="dot" style="background:#60a5fa"></span><strong>HAA_2X</strong><div class="sub">HAA Leveraged 2x (SSO/IEF/BIL)</div></td>
+              <td class="num pos"><strong>+25.36%</strong></td>
+              <td class="num warn">-23.39%</td>
+              <td class="num"><strong>1.12</strong></td>
+              <td class="num pos">+1.46%</td>
+              <td class="num">1.28 / 0.97</td>
+              <td class="num">1.03</td>
+              <td class="note-cell">防禦避險中：100% 揸 BIL 短債收息（金絲雀 TIP / SPY 偏弱，保護本金為先）</td>
+            </tr>
+            
+            <tr>
+              <td><span class="dot" style="background:#a78bfa"></span><strong>IBS_1X</strong><div class="sub">MR-IBS+RSI(2) 1x (QQQ/BIL)</div></td>
+              <td class="num pos"><strong>+11.04%</strong></td>
+              <td class="num warn">-13.12%</td>
+              <td class="num"><strong>1.03</strong></td>
+              <td class="num pos">+15.99%</td>
+              <td class="num">0.88 / 1.14</td>
+              <td class="num">0.07</td>
+              <td class="note-cell">空倉收息中：100% 泊喺 BIL 短債，等 QQQ 出現恐慌急跌先出手</td>
+            </tr>
+            
+            <tr>
+              <td><span class="dot" style="background:#c084fc"></span><strong>IBS_2X</strong><div class="sub">MR-IBS+RSI(2) 2x (QLD/BIL)</div></td>
+              <td class="num pos"><strong>+20.49%</strong></td>
+              <td class="num warn">-27.28%</td>
+              <td class="num"><strong>0.97</strong></td>
+              <td class="num pos">+32.11%</td>
+              <td class="num">0.87 / 1.05</td>
+              <td class="num">0.21</td>
+              <td class="note-cell">空倉收息中：100% 泊喺 BIL 短債，等 QQQ 出現恐慌急跌先出手</td>
+            </tr>
+            
+            <tr>
+              <td><span class="dot" style="background:#f59e0b"></span><strong>CTA</strong><div class="sub">CTA Multi-Asset Trend (VT10)</div></td>
+              <td class="num pos"><strong>+10.60%</strong></td>
+              <td class="num warn">-11.35%</td>
+              <td class="num"><strong>1.02</strong></td>
+              <td class="num pos">+11.68%</td>
+              <td class="num">0.78 / 1.21</td>
+              <td class="num">0.80</td>
+              <td class="note-cell">跨資產順勢持倉：UUP 150%（合計 1.50x）</td>
+            </tr>
+            
+            <tr>
+              <td><span class="dot" style="background:#eab308"></span><strong>FUT_GOLD</strong><div class="sub">FUT_GOLD_REGIME (GC&amp;ZN&gt;0)</div></td>
+              <td class="num pos"><strong>+9.79%</strong></td>
+              <td class="num warn">-17.42%</td>
+              <td class="num"><strong>0.80</strong></td>
+              <td class="num pos">+1.40%</td>
+              <td class="num">0.66 / 0.92</td>
+              <td class="num">0.77</td>
+              <td class="note-cell">空倉收息中：黃金與美債未同時走強，100% 揸 BIL 等下次共振</td>
+            </tr>
+            
+            <tr>
+              <td><span class="dot" style="background:#06b6d4"></span><strong>FUT_ATR</strong><div class="sub">FUT_ATR_RUBBERBAND (ES+NQ)</div></td>
+              <td class="num pos"><strong>+6.29%</strong></td>
+              <td class="num warn">-14.98%</td>
+              <td class="num"><strong>0.68</strong></td>
+              <td class="num pos">+3.95%</td>
+              <td class="num">0.25 / 1.25</td>
+              <td class="num">0.47</td>
+              <td class="note-cell">橡筋未拉盡：今日維持空倉收 BIL 息（92% 時間耐心等待）</td>
+            </tr>
+            
+            <tr>
+              <td><span class="dot" style="background:#f472b6"></span><strong>IBS_XGB</strong><div class="sub">MR_IBS_XGB (Walk-Forward ML)</div></td>
+              <td class="num pos"><strong>+10.75%</strong></td>
+              <td class="num warn">-13.12%</td>
+              <td class="num"><strong>1.01</strong></td>
+              <td class="num pos">+15.99%</td>
+              <td class="num">0.82 / 1.14</td>
+              <td class="num">0.06</td>
+              <td class="note-cell">AI 把關待命：目前 100% 泊喺 BIL 收息（Filtered 2 knife trades）</td>
+            </tr>
+            </tbody>
+        </table>
+      </div>
+      <div class="mobile-only">
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell"><span class="dot" style="background:#38bdf8"></span><div><div class="sym">HAA_1X</div><div class="sub">HAA Simple 1x (SPY/IEF/BIL)</div></div></div>
+                <div style="text-align:right"><div class="pos" style="font-size:17px;font-weight:800">+14.86%</div><div class="sub">Sharpe 1.26</div></div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>MaxDD</span><strong class="warn">-12.44%</strong></div>
+                <div><span>2022熊市</span><strong class="pos">+1.9%</strong></div>
+                <div><span>前後Sh</span><strong>1.40/1.14</strong></div>
+                <div><span>5x壓測Sh</span><strong>1.16</strong></div>
+              </div>
+              <div class="m-rank-note">防禦避險中：100% 揸 BIL 短債收息（金絲雀 TIP / SPY 偏弱，保護本金為先）</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell"><span class="dot" style="background:#60a5fa"></span><div><div class="sym">HAA_2X</div><div class="sub">HAA Leveraged 2x (SSO/IEF/BIL)</div></div></div>
+                <div style="text-align:right"><div class="pos" style="font-size:17px;font-weight:800">+25.36%</div><div class="sub">Sharpe 1.12</div></div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>MaxDD</span><strong class="warn">-23.39%</strong></div>
+                <div><span>2022熊市</span><strong class="pos">+1.5%</strong></div>
+                <div><span>前後Sh</span><strong>1.28/0.97</strong></div>
+                <div><span>5x壓測Sh</span><strong>1.03</strong></div>
+              </div>
+              <div class="m-rank-note">防禦避險中：100% 揸 BIL 短債收息（金絲雀 TIP / SPY 偏弱，保護本金為先）</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell"><span class="dot" style="background:#a78bfa"></span><div><div class="sym">IBS_1X</div><div class="sub">MR-IBS+RSI(2) 1x (QQQ/BIL)</div></div></div>
+                <div style="text-align:right"><div class="pos" style="font-size:17px;font-weight:800">+11.04%</div><div class="sub">Sharpe 1.03</div></div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>MaxDD</span><strong class="warn">-13.12%</strong></div>
+                <div><span>2022熊市</span><strong class="pos">+16.0%</strong></div>
+                <div><span>前後Sh</span><strong>0.88/1.14</strong></div>
+                <div><span>5x壓測Sh</span><strong>0.07</strong></div>
+              </div>
+              <div class="m-rank-note">空倉收息中：100% 泊喺 BIL 短債，等 QQQ 出現恐慌急跌先出手</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell"><span class="dot" style="background:#c084fc"></span><div><div class="sym">IBS_2X</div><div class="sub">MR-IBS+RSI(2) 2x (QLD/BIL)</div></div></div>
+                <div style="text-align:right"><div class="pos" style="font-size:17px;font-weight:800">+20.49%</div><div class="sub">Sharpe 0.97</div></div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>MaxDD</span><strong class="warn">-27.28%</strong></div>
+                <div><span>2022熊市</span><strong class="pos">+32.1%</strong></div>
+                <div><span>前後Sh</span><strong>0.87/1.05</strong></div>
+                <div><span>5x壓測Sh</span><strong>0.21</strong></div>
+              </div>
+              <div class="m-rank-note">空倉收息中：100% 泊喺 BIL 短債，等 QQQ 出現恐慌急跌先出手</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell"><span class="dot" style="background:#f59e0b"></span><div><div class="sym">CTA</div><div class="sub">CTA Multi-Asset Trend (VT10)</div></div></div>
+                <div style="text-align:right"><div class="pos" style="font-size:17px;font-weight:800">+10.60%</div><div class="sub">Sharpe 1.02</div></div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>MaxDD</span><strong class="warn">-11.35%</strong></div>
+                <div><span>2022熊市</span><strong class="pos">+11.7%</strong></div>
+                <div><span>前後Sh</span><strong>0.78/1.21</strong></div>
+                <div><span>5x壓測Sh</span><strong>0.80</strong></div>
+              </div>
+              <div class="m-rank-note">跨資產順勢持倉：UUP 150%（合計 1.50x）</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell"><span class="dot" style="background:#eab308"></span><div><div class="sym">FUT_GOLD</div><div class="sub">FUT_GOLD_REGIME (GC&amp;ZN&gt;0)</div></div></div>
+                <div style="text-align:right"><div class="pos" style="font-size:17px;font-weight:800">+9.79%</div><div class="sub">Sharpe 0.80</div></div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>MaxDD</span><strong class="warn">-17.42%</strong></div>
+                <div><span>2022熊市</span><strong class="pos">+1.4%</strong></div>
+                <div><span>前後Sh</span><strong>0.66/0.92</strong></div>
+                <div><span>5x壓測Sh</span><strong>0.77</strong></div>
+              </div>
+              <div class="m-rank-note">空倉收息中：黃金與美債未同時走強，100% 揸 BIL 等下次共振</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell"><span class="dot" style="background:#06b6d4"></span><div><div class="sym">FUT_ATR</div><div class="sub">FUT_ATR_RUBBERBAND (ES+NQ)</div></div></div>
+                <div style="text-align:right"><div class="pos" style="font-size:17px;font-weight:800">+6.29%</div><div class="sub">Sharpe 0.68</div></div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>MaxDD</span><strong class="warn">-14.98%</strong></div>
+                <div><span>2022熊市</span><strong class="pos">+4.0%</strong></div>
+                <div><span>前後Sh</span><strong>0.25/1.25</strong></div>
+                <div><span>5x壓測Sh</span><strong>0.47</strong></div>
+              </div>
+              <div class="m-rank-note">橡筋未拉盡：今日維持空倉收 BIL 息（92% 時間耐心等待）</div>
+            </div>
+            
+            <div class="m-rank-card">
+              <div class="m-rank-top">
+                <div class="name-cell"><span class="dot" style="background:#f472b6"></span><div><div class="sym">IBS_XGB</div><div class="sub">MR_IBS_XGB (Walk-Forward ML)</div></div></div>
+                <div style="text-align:right"><div class="pos" style="font-size:17px;font-weight:800">+10.75%</div><div class="sub">Sharpe 1.01</div></div>
+              </div>
+              <div class="m-rank-metrics">
+                <div><span>MaxDD</span><strong class="warn">-13.12%</strong></div>
+                <div><span>2022熊市</span><strong class="pos">+16.0%</strong></div>
+                <div><span>前後Sh</span><strong>0.82/1.14</strong></div>
+                <div><span>5x壓測Sh</span><strong>0.06</strong></div>
+              </div>
+              <div class="m-rank-note">AI 把關待命：目前 100% 泊喺 BIL 收息（Filtered 2 knife trades）</div>
+            </div>
+            </div>
+    </section>
+
+    <section class="card">
+      <h2>🧩 只讀組合參考（觀察比較用 — 實盤落單維持 100% 獨立）</h2>
+      <div class="grid-3-cards">
+            <div class="card" style="border-top:3px solid #38bdf8;background:#0b1220">
+              <div style="font-weight:700;font-size:14px;color:#f8fafc">🔵 穩健純 ETF 底倉（零期貨）</div>
+              <div class="sub" style="margin-bottom:10px">40% HAA_1X ＋ 30% IBS_1X ＋ 30% CTA</div>
+              <div class="m-rank-metrics" style="border-color:#1f2937">
+                <div><span>11年年化</span><strong class="pos" style="font-size:15px">+12.74%</strong></div>
+                <div><span>最大回撤</span><strong class="warn" style="font-size:15px">-9.07%</strong></div>
+                <div><span>Sharpe</span><strong style="font-size:15px">1.55</strong></div>
+                <div><span>2022熊市</span><strong class="pos" style="font-size:15px">+9.5%</strong></div>
+              </div>
+            </div>
+            
+            <div class="card" style="border-top:3px solid #60a5fa;background:#0b1220">
+              <div style="font-weight:700;font-size:14px;color:#f8fafc">🔵 2x 黃金甜區組合（性價比最高）</div>
+              <div class="sub" style="margin-bottom:10px">40% HAA_2X ＋ 30% IBS_2X ＋ 30% CTA</div>
+              <div class="m-rank-metrics" style="border-color:#1f2937">
+                <div><span>11年年化</span><strong class="pos" style="font-size:15px">+20.39%</strong></div>
+                <div><span>最大回撤</span><strong class="warn" style="font-size:15px">-16.54%</strong></div>
+                <div><span>Sharpe</span><strong style="font-size:15px">1.41</strong></div>
+                <div><span>2022熊市</span><strong class="pos" style="font-size:15px">+14.7%</strong></div>
+              </div>
+            </div>
+            
+            <div class="card" style="border-top:3px solid #a78bfa;background:#0b1220">
+              <div style="font-weight:700;font-size:14px;color:#f8fafc">🟣 8 賽道全天候等權參考（各 12.5%）</div>
+              <div class="sub" style="margin-bottom:10px">觀察用虛擬合併：涵蓋純 ETF + 槓桿 + 期貨 + ML</div>
+              <div class="m-rank-metrics" style="border-color:#1f2937">
+                <div><span>11年年化</span><strong class="pos" style="font-size:15px">+14.22%</strong></div>
+                <div><span>最大回撤</span><strong class="warn" style="font-size:15px">-11.50%</strong></div>
+                <div><span>Sharpe</span><strong style="font-size:15px">1.51</strong></div>
+                <div><span>2022熊市</span><strong class="pos" style="font-size:15px">+11.0%</strong></div>
+              </div>
+            </div>
+            </div>
+      <h2 style="margin-top:10px">📊 2020–2026 8×8 真實逐日盯市相關係數矩陣</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Track</th><th class='num'>HAA_1X</th><th class='num'>HAA_2X</th><th class='num'>IBS_1X</th><th class='num'>IBS_2X</th><th class='num'>CTA</th><th class='num'>FUT_GOLD</th><th class='num'>FUT_ATR</th><th class='num'>IBS_XGB</th></tr></thead>
+          <tbody><tr><td><strong>HAA_1X</strong></td><td class='num' style='background:rgba(15,23,42,0.65)'>1.00</td><td class='num' style='background:rgba(56,189,248,0.20)'>0.99</td><td class='num' style='background:transparent'>0.29</td><td class='num' style='background:transparent'>0.29</td><td class='num' style='background:transparent'>0.35</td><td class='num' style='background:transparent'>0.05</td><td class='num' style='background:transparent'>0.16</td><td class='num' style='background:transparent'>0.29</td></tr><tr><td><strong>HAA_2X</strong></td><td class='num' style='background:rgba(56,189,248,0.20)'>0.99</td><td class='num' style='background:rgba(15,23,42,0.65)'>1.00</td><td class='num' style='background:transparent'>0.31</td><td class='num' style='background:transparent'>0.30</td><td class='num' style='background:transparent'>0.34</td><td class='num' style='background:transparent'>0.05</td><td class='num' style='background:transparent'>0.19</td><td class='num' style='background:transparent'>0.31</td></tr><tr><td><strong>IBS_1X</strong></td><td class='num' style='background:transparent'>0.29</td><td class='num' style='background:transparent'>0.31</td><td class='num' style='background:rgba(15,23,42,0.65)'>1.00</td><td class='num' style='background:rgba(56,189,248,0.20)'>1.00</td><td class='num' style='background:transparent'>0.11</td><td class='num' style='background:transparent'>0.04</td><td class='num' style='background:rgba(56,189,248,0.20)'>0.53</td><td class='num' style='background:rgba(56,189,248,0.20)'>1.00</td></tr><tr><td><strong>IBS_2X</strong></td><td class='num' style='background:transparent'>0.29</td><td class='num' style='background:transparent'>0.30</td><td class='num' style='background:rgba(56,189,248,0.20)'>1.00</td><td class='num' style='background:rgba(15,23,42,0.65)'>1.00</td><td class='num' style='background:transparent'>0.11</td><td class='num' style='background:transparent'>0.03</td><td class='num' style='background:rgba(56,189,248,0.20)'>0.54</td><td class='num' style='background:rgba(56,189,248,0.20)'>1.00</td></tr><tr><td><strong>CTA</strong></td><td class='num' style='background:transparent'>0.35</td><td class='num' style='background:transparent'>0.34</td><td class='num' style='background:transparent'>0.11</td><td class='num' style='background:transparent'>0.11</td><td class='num' style='background:rgba(15,23,42,0.65)'>1.00</td><td class='num' style='background:transparent'>0.42</td><td class='num' style='background:transparent'>0.10</td><td class='num' style='background:transparent'>0.11</td></tr><tr><td><strong>FUT_GOLD</strong></td><td class='num' style='background:transparent'>0.05</td><td class='num' style='background:transparent'>0.05</td><td class='num' style='background:transparent'>0.04</td><td class='num' style='background:transparent'>0.03</td><td class='num' style='background:transparent'>0.42</td><td class='num' style='background:rgba(15,23,42,0.65)'>1.00</td><td class='num' style='background:transparent'>0.07</td><td class='num' style='background:transparent'>0.04</td></tr><tr><td><strong>FUT_ATR</strong></td><td class='num' style='background:transparent'>0.16</td><td class='num' style='background:transparent'>0.19</td><td class='num' style='background:rgba(56,189,248,0.20)'>0.53</td><td class='num' style='background:rgba(56,189,248,0.20)'>0.54</td><td class='num' style='background:transparent'>0.10</td><td class='num' style='background:transparent'>0.07</td><td class='num' style='background:rgba(15,23,42,0.65)'>1.00</td><td class='num' style='background:rgba(56,189,248,0.20)'>0.53</td></tr><tr><td><strong>IBS_XGB</strong></td><td class='num' style='background:transparent'>0.29</td><td class='num' style='background:transparent'>0.31</td><td class='num' style='background:rgba(56,189,248,0.20)'>1.00</td><td class='num' style='background:rgba(56,189,248,0.20)'>1.00</td><td class='num' style='background:transparent'>0.11</td><td class='num' style='background:transparent'>0.04</td><td class='num' style='background:rgba(56,189,248,0.20)'>0.53</td><td class='num' style='background:rgba(15,23,42,0.65)'>1.00</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="font-size:16px;margin:0 0 10px 0">💡 8 賽道「白話說明書」（一眼睇明買乜賣乜）</h2>
+      <div class="grid-cards">
+            <div class="card exp-card" style="border-top:3px solid #38bdf8">
+              <h2 style="font-size:14.5px;margin-bottom:8px">🔵 HAA_1X — 宏觀金絲雀月度輪動（1x 保守版）</h2>
+              <p><strong>買賣邏輯：</strong>每月月底只睇一次 TIP 通脹債同 SPY 大市；兩個都上升先買 100% SPY，任何一個轉弱即刻全倉撤去中期美債 IEF 或短債 BIL 收息。</p>
+              <p><strong>歷史亮點：</strong>2022 股債雙殺期間提早轉去 BIL 避過跌浪（全年逆市 +1.87%），係大資金最穩健底倉。</p>
+              <p><strong>適合定位：</strong>月線調倉極省心，幾乎零隔夜爆倉憂慮，11 年 Sharpe 1.26。</p>
+              <p class="warn"><strong>要注意：</strong>牛市剛啟動頭幾星期可能遲半拍上車；每月只切換一次。</p>
+            </div>
+            
+            <div class="card exp-card" style="border-top:3px solid #60a5fa">
+              <h2 style="font-size:14.5px;margin-bottom:8px">🔵 HAA_2X — 宏觀金絲雀 2 倍強化版（SSO）</h2>
+              <p><strong>買賣邏輯：</strong>訊號 100% 跟足 HAA_1X（完全用無槓桿 SPY/TIP 計分），只係順風時改買 2 倍標普 SSO，逆風照舊撤返 IEF/BIL 防守。</p>
+              <p><strong>歷史亮點：</strong>長牛市爆發力極強（11 年累計翻逾 11 倍、年化 +25.36%），同時避開大熊市。</p>
+              <p><strong>適合定位：</strong>想純靠 ETF 衝 20%+ 年化、又想有大崩盤保護嘅投資者。</p>
+              <p class="warn"><strong>要注意：</strong>遇到急速震盪市時最大回撤可達 -23.4%，比 1x 波動大一倍。</p>
+            </div>
+            
+            <div class="card exp-card" style="border-top:3px solid #a78bfa">
+              <h2 style="font-size:14.5px;margin-bottom:8px">🟣 IBS_1X — 納指短線恐慌執平貨（QQQ / BIL）</h2>
+              <p><strong>買賣邏輯：</strong>平時 8 成時間全倉放 BIL 收美債息；只有 QQQ 急跌收喺全日最低位附近（IBS&lt;0.25 且 RSI2&lt;15）先尾盤買入，反彈 2–5 日即食糊走人。</p>
+              <p><strong>歷史亮點：</strong>特別擅長熊市大跌後嘅暴力反彈——2022 熊市逆市賺 +15.99%！</p>
+              <p><strong>適合定位：</strong>同趨勢策略相關度只有 0.11–0.30，係極優秀嘅互補短打武器。</p>
+              <p class="warn"><strong>要注意：</strong>對滑點敏感，必須確保臨收市前（15:48 MOC 或 15:57 限價）準時成交。</p>
+            </div>
+            
+            <div class="card exp-card" style="border-top:3px solid #c084fc">
+              <h2 style="font-size:14.5px;margin-bottom:8px">🟣 IBS_2X — 納指 2 倍短線反彈強化版（QLD）</h2>
+              <p><strong>買賣邏輯：</strong>用 QQQ 原版訊號捕捉超賣恐慌，落單改用 2 倍納指 ETF（QLD）；由於每次只揸幾日，絕少受長期槓桿損耗影響。</p>
+              <p><strong>歷史亮點：</strong>2022 大跌市反彈食到盡，單年高達 +32.11%，11 年年化 +20.49%。</p>
+              <p><strong>適合定位：</strong>配合 HAA_2X 與 CTA 組成「純 ETF 2x 黃金甜區」（組合年化 +20.39% / DD -16.5%）。</p>
+              <p class="warn"><strong>要注意：</strong>萬一連續接飛刀時單策略回撤曾見 -27.3%，需配搭安全熔斷。</p>
+            </div>
+            
+            <div class="card exp-card" style="border-top:3px solid #f59e0b">
+              <h2 style="font-size:14.5px;margin-bottom:8px">🟡 CTA — 跨資產順勢趨勢（股／金／債／商品／美元）</h2>
+              <p><strong>買賣邏輯：</strong>橫跨五大資產（SPY、GLD、TLT、DBC、UUP），每月揀超贏短債 BIL 嘅強勢資產按 60 日波動率倒數配權，並動態縮放至 10% 目標波動率。</p>
+              <p><strong>歷史亮點：</strong>2022 股票同債券一齊跌嗰陣，自動捕捉美元（UUP）與商品漲浪，全年逆市賺 +11.68%。</p>
+              <p><strong>適合定位：</strong>真正跨資產分散，幫純美股倉喺通脹或加息週期頂住回撤。</p>
+              <p class="warn"><strong>要注意：</strong>資產無明顯單邊趨勢（左右打臉市）表現會偏平緩。</p>
+            </div>
+            
+            <div class="card exp-card" style="border-top:3px solid #eab308">
+              <h2 style="font-size:14.5px;margin-bottom:8px">🟡 FUT_GOLD — 黃金＋美債雙動量篩網（MGC / GLD）</h2>
+              <p><strong>買賣邏輯：</strong>只有「黃金動量 &gt; 0」而且「10 年美債動量 &gt; 0」（實質利率有利金價）時先做多黃金，否則全倉揸 BIL 收息。</p>
+              <p><strong>歷史亮點：</strong>同美股相關性近乎零（ρ ≈ 0.05），極抗滑點（5 倍滑點壓測 Sharpe 仍維持 0.77）。</p>
+              <p><strong>適合定位：</strong>資金 &lt; US$150k 時建議用 GLD 精準 1x（香港 0% 股息稅），大資金可轉 CME 微黃金期貨 MGC。</p>
+              <p class="warn"><strong>要注意：</strong>約 58% 時間空手收息；1 張 MGC 合約名義高達 ~US$36,900，細子倉慎防超配。</p>
+            </div>
+            
+            <div class="card exp-card" style="border-top:3px solid #06b6d4">
+              <h2 style="font-size:14.5px;margin-bottom:8px">🔵 FUT_ATR — 5 日 ATR 橡筋短線均值回歸（MES + MNQ）</h2>
+              <p><strong>買賣邏輯：</strong>當 ES 或 NQ 跌穿「5 日高位減 2.5 倍 ATR5」橡筋下軌時尾盤買入，等收市價重上昨日高位即平倉，全年 92% 時間空倉收息。</p>
+              <p><strong>歷史亮點：</strong>極度深跌先出手，屬於低頻對照型微期貨模組。</p>
+              <p><strong>適合定位：</strong>用嚟同純 ETF 嘅 MR-IBS 對照：觀察 2016–2020 前半段偏弱（Sh 0.25）會唔會繼續拖後腿。</p>
+              <p class="warn"><strong>要注意：</strong>1 張 MES (~$36k) + 1 張 MNQ (~$55k) 合計名義本金逾 US$90,000，實盤必須留意槓桿倍數。</p>
+            </div>
+            
+            <div class="card exp-card" style="border-top:3px solid #f472b6">
+              <h2 style="font-size:14.5px;margin-bottom:8px">🩷 IBS_XGB — 嚴格樣本外機器學習元標籤對照組</h2>
+              <p><strong>買賣邏輯：</strong>主訊號同 IBS_1X 完全一樣，每次想落場前先由機器學習模型根據「波動率／200日線乖離／避險債流」計勝算機率 p，避開疑似股災飛刀。</p>
+              <p><strong>歷史亮點：</strong>純粹用來科學比較：加咗 ML 濾網到底係真係跑贏定係純粹多此一舉。</p>
+              <p><strong>適合定位：</strong>嚴格只用過去已平倉紀錄滾動訓練（零未來數據偷睇），內置 NumPy 後備引擎兼容 Python 3.15。</p>
+              <p class="warn"><strong>要注意：</strong>歷史樣本顯示原版規則已極乾淨，ML 只過濾少數交易，未必明顯勝過簡單規則。</p>
+            </div>
+            </div>
+    </section>
+  </div>
+
+  <!-- TAB 3: C2-STYLE INDEPENDENT LEDGER EXPLORER -->
+  <div id="tab-ledger" class="tab-pane">
+    <section class="card">
+      <h2>🧾 獨立子帳本每日紀錄瀏覽器（仿 C2 下拉查閱）</h2>
+      <div class="ctrl-bar">
+        <label style="font-size:13px;color:#9ca3af">選擇賽道：</label>
+        <select id="ld-track" class="c2-sel" onchange="onTrackChange()">
+          <option value="haa_1x">HAA_1X — 宏觀金絲雀 1x (SPY/IEF/BIL)</option>
+          <option value="haa_2x">HAA_2X — 宏觀金絲雀 2x (SSO/IEF/BIL)</option>
+          <option value="ibs_1x">IBS_1X — 納指恐慌反彈 1x (QQQ/BIL)</option>
+          <option value="ibs_2x">IBS_2X — 納指恐慌反彈 2x (QLD/BIL)</option>
+          <option value="cta">CTA — 跨資產趨勢 (VT10)</option>
+          <option value="fut_gold">FUT_GOLD — 黃金＋美債動量</option>
+          <option value="fut_atr">FUT_ATR — 5日 ATR 橡筋微期貨</option>
+          <option value="ibs_xgb">IBS_XGB — ML 元標籤對照組</option>
+        </select>
+
+        <label style="font-size:13px;color:#9ca3af;margin-left:6px">選擇月份：</label>
+        <select id="ld-month" class="c2-sel" onchange="onLdFilterChange()">
+          <option value="ALL">全部月份</option>
+        </select>
+
+        <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap">
+          <button class="pill active" onclick="setLdPill('ALL', this)">All</button>
+          <button class="pill" onclick="setLdPill('GAIN', this)">Gain (+)</button>
+          <button class="pill" onclick="setLdPill('LOSS', this)">Loss (-)</button>
+        </div>
+      </div>
+
+      <div id="ld-summary" class="kpi-sub" style="margin-bottom:10px"></div>
+
+      <div class="desktop-only" style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th><th class="num">淨值 (USD)</th><th class="num">單日 %</th>
+              <th class="num">單日盈虧</th><th class="num">回撤 %</th><th>狀態</th>
+              <th>目標倉位</th><th>備註</th>
+            </tr>
+          </thead>
+          <tbody id="ld-tbody"></tbody>
+        </table>
+      </div>
+      <div class="mobile-only" id="ld-mobile-cards"></div>
+
+      <div class="pager">
+        <button id="ld-prev" onclick="changeLdPage(-1)">◀ 上一頁</button>
+        <span id="ld-info">第 1 / 1 頁</span>
+        <button id="ld-next" onclick="changeLdPage(1)">下一頁 ▶</button>
+      </div>
+    </section>
+  </div>
+
+  <footer>Multi-Core OS | Pure Offline HTML (Zero External CDN, Zero Red/Green Palette)</footer>
+</div>
+
+<script>
+const DATA = {"live": {"haa_1x": [{"date": "Start", "equity": 64103.0}, {"date": "2026-12-17", "equity": 64103.0}], "haa_2x": [{"date": "Start", "equity": 64103.0}, {"date": "2026-12-17", "equity": 64103.0}], "ibs_1x": [{"date": "Start", "equity": 64103.0}, {"date": "2026-12-17", "equity": 66893.2}], "ibs_2x": [{"date": "Start", "equity": 64103.0}, {"date": "2026-12-17", "equity": 69724.41}], "cta": [{"date": "Start", "equity": 64103.0}, {"date": "2026-12-17", "equity": 63598.58}], "fut_gold": [{"date": "Start", "equity": 64103.0}, {"date": "2026-12-17", "equity": 64103.0}], "fut_atr": [{"date": "Start", "equity": 64103.0}, {"date": "2026-12-17", "equity": 64103.0}], "ibs_xgb": [{"date": "Start", "equity": 64103.0}, {"date": "2026-12-17", "equity": 66893.2}]}, "bt": {"haa_1x": [{"date": "2016-01-31", "equity": 66239.93}, {"date": "2016-02-29", "equity": 67224.28}, {"date": "2016-03-31", "equity": 67179.83}, {"date": "2016-04-30", "equity": 66901.65}, {"date": "2016-05-31", "equity": 68039.75}, {"date": "2016-06-30", "equity": 68276.26}, {"date": "2016-07-31", "equity": 70766.37}, {"date": "2016-08-31", "equity": 70851.13}, {"date": "2016-09-30", "equity": 70855.24}, {"date": "2016-10-31", "equity": 69626.81}, {"date": "2016-11-30", "equity": 72191.75}, {"date": "2016-12-31", "equity": 71837.15}, {"date": "2017-01-31", "equity": 71868.6}, {"date": "2017-02-28", "equity": 74593.16}, {"date": "2017-03-31", "equity": 74686.4}, {"date": "2017-04-30", "equity": 75427.75}, {"date": "2017-05-31", "equity": 76492.25}, {"date": "2017-06-30", "equity": 76979.89}, {"date": "2017-07-31", "equity": 77050.13}, {"date": "2017-08-31", "equity": 77137.8}, {"date": "2017-09-30", "equity": 78506.92}, {"date": "2017-10-31", "equity": 78820.41}, {"date": "2017-11-30", "equity": 81050.11}, {"date": "2017-12-31", "equity": 82033.07}, {"date": "2018-01-31", "equity": 86656.4}, {"date": "2018-02-28", "equity": 83505.53}, {"date": "2018-03-31", "equity": 82307.89}, {"date": "2018-04-30", "equity": 84470.37}, {"date": "2018-05-31", "equity": 86523.79}, {"date": "2018-06-30", "equity": 87021.38}, {"date": "2018-07-31", "equity": 90245.25}, {"date": "2018-08-31", "equity": 93125.84}, {"date": "2018-09-30", "equity": 93679.51}, {"date": "2018-10-31", "equity": 94065.01}, {"date": "2018-11-30", "equity": 94239.91}, {"date": "2018-12-31", "equity": 94412.17}, {"date": "2019-01-31", "equity": 94723.57}, {"date": "2019-02-28", "equity": 97127.49}, {"date": "2019-03-31", "equity": 98885.54}, {"date": "2019-04-30", "equity": 102925.24}, {"date": "2019-05-31", "equity": 96361.58}, {"date": "2019-06-30", "equity": 96723.42}, {"date": "2019-07-31", "equity": 97083.32}, {"date": "2019-08-31", "equity": 95457.79}, {"date": "2019-09-30", "equity": 97315.22}, {"date": "2019-10-31", "equity": 99466.34}, {"date": "2019-11-30", "equity": 103066.84}, {"date": "2019-12-31", "equity": 106061.49}, {"date": "2020-01-31", "equity": 106018.68}, {"date": "2020-02-29", "equity": 97625.61}, {"date": "2020-03-31", "equity": 105612.88}, {"date": "2020-04-30", "equity": 105903.56}, {"date": "2020-05-31", "equity": 114010.25}, {"date": "2020-06-30", "equity": 116032.1}, {"date": "2020-07-31", "equity": 122865.52}, {"date": "2020-08-31", "equity": 131441.11}, {"date": "2020-09-30", "equity": 126519.45}, {"date": "2020-10-31", "equity": 123364.87}, {"date": "2020-11-30", "equity": 136784.11}, {"date": "2020-12-31", "equity": 141851.77}, {"date": "2021-01-31", "equity": 140406.23}, {"date": "2021-02-28", "equity": 144310.32}, {"date": "2021-03-31", "equity": 150861.88}, {"date": "2021-04-30", "equity": 158844.05}, {"date": "2021-05-31", "equity": 159887.05}, {"date": "2021-06-30", "equity": 163472.91}, {"date": "2021-07-31", "equity": 167463.65}, {"date": "2021-08-31", "equity": 172447.37}, {"date": "2021-09-30", "equity": 164410.38}, {"date": "2021-10-31", "equity": 175946.0}, {"date": "2021-11-30", "equity": 174532.29}, {"date": "2021-12-31", "equity": 182604.03}, {"date": "2022-01-31", "equity": 172973.25}, {"date": "2022-02-28", "equity": 173948.87}, {"date": "2022-03-31", "equity": 183143.17}, {"date": "2022-04-30", "equity": 183458.52}, {"date": "2022-05-31", "equity": 183518.65}, {"date": "2022-06-30", "equity": 183661.16}, {"date": "2022-07-31", "equity": 183727.46}, {"date": "2022-08-31", "equity": 184083.37}, {"date": "2022-09-30", "equity": 184463.95}, {"date": "2022-10-31", "equity": 184756.42}, {"date": "2022-11-30", "equity": 185338.74}, {"date": "2022-12-31", "equity": 186010.81}, {"date": "2023-01-31", "equity": 186539.56}, {"date": "2023-02-28", "equity": 187184.51}, {"date": "2023-03-31", "equity": 187931.57}, {"date": "2023-04-30", "equity": 190063.43}, {"date": "2023-05-31", "equity": 190940.81}, {"date": "2023-06-30", "equity": 193341.29}, {"date": "2023-07-31", "equity": 194087.66}, {"date": "2023-08-31", "equity": 195051.64}, {"date": "2023-09-30", "equity": 195830.1}, {"date": "2023-10-31", "equity": 196674.0}, {"date": "2023-11-30", "equity": 197594.91}, {"date": "2023-12-31", "equity": 205237.18}, {"date": "2024-01-31", "equity": 208505.9}, {"date": "2024-02-29", "equity": 219387.14}, {"date": "2024-03-31", "equity": 226561.54}, {"date": "2024-04-30", "equity": 217426.65}, {"date": "2024-05-31", "equity": 217451.36}, {"date": "2024-06-30", "equity": 224751.78}, {"date": "2024-07-31", "equity": 227473.36}, {"date": "2024-08-31", "equity": 232788.37}, {"date": "2024-09-30", "equity": 237678.0}, {"date": "2024-10-31", "equity": 235557.11}, {"date": "2024-11-30", "equity": 249604.17}, {"date": "2024-12-31", "equity": 243598.69}, {"date": "2025-01-31", "equity": 243553.51}, {"date": "2025-02-28", "equity": 241919.08}, {"date": "2025-03-31", "equity": 228439.57}, {"date": "2025-04-30", "equity": 229581.63}, {"date": "2025-05-31", "equity": 227552.91}, {"date": "2025-06-30", "equity": 236862.51}, {"date": "2025-07-31", "equity": 242317.8}, {"date": "2025-08-31", "equity": 247290.06}, {"date": "2025-09-30", "equity": 256098.64}, {"date": "2025-10-31", "equity": 262203.35}, {"date": "2025-11-30", "equity": 262714.66}, {"date": "2025-12-31", "equity": 262924.17}, {"date": "2026-01-31", "equity": 266799.09}, {"date": "2026-02-28", "equity": 264493.42}, {"date": "2026-03-31", "equity": 251432.86}, {"date": "2026-04-30", "equity": 277846.54}, {"date": "2026-05-31", "equity": 292468.43}, {"date": "2026-06-30", "equity": 289458.17}, {"date": "2026-07-31", "equity": 289558.97}, {"date": "2026-08-31", "equity": 297318.96}, {"date": "2026-09-30", "equity": 295787.95}, {"date": "2026-10-31", "equity": 296833.5}, {"date": "2026-11-30", "equity": 289032.19}, {"date": "2026-12-31", "equity": 291636.04}, {"date": "2026-12-17", "equity": 291636.04}], "haa_2x": [{"date": "2016-01-31", "equity": 66239.93}, {"date": "2016-02-29", "equity": 67224.28}, {"date": "2016-03-31", "equity": 67179.83}, {"date": "2016-04-30", "equity": 66595.76}, {"date": "2016-05-31", "equity": 68711.87}, {"date": "2016-06-30", "equity": 68823.41}, {"date": "2016-07-31", "equity": 73912.98}, {"date": "2016-08-31", "equity": 73985.71}, {"date": "2016-09-30", "equity": 73780.65}, {"date": "2016-10-31", "equity": 71067.3}, {"date": "2016-11-30", "equity": 76202.91}, {"date": "2016-12-31", "equity": 75491.92}, {"date": "2017-01-31", "equity": 75524.97}, {"date": "2017-02-28", "equity": 81294.45}, {"date": "2017-03-31", "equity": 81275.77}, {"date": "2017-04-30", "equity": 82779.83}, {"date": "2017-05-31", "equity": 84887.42}, {"date": "2017-06-30", "equity": 85769.81}, {"date": "2017-07-31", "equity": 85957.67}, {"date": "2017-08-31", "equity": 86055.48}, {"date": "2017-09-30", "equity": 88925.74}, {"date": "2017-10-31", "equity": 89558.09}, {"date": "2017-11-30", "equity": 94425.5}, {"date": "2017-12-31", "equity": 96657.19}, {"date": "2018-01-31", "equity": 107450.85}, {"date": "2018-02-28", "equity": 98777.07}, {"date": "2018-03-31", "equity": 96062.43}, {"date": "2018-04-30", "equity": 100639.77}, {"date": "2018-05-31", "equity": 105077.1}, {"date": "2018-06-30", "equity": 106146.43}, {"date": "2018-07-31", "equity": 113671.79}, {"date": "2018-08-31", "equity": 120663.02}, {"date": "2018-09-30", "equity": 121740.68}, {"date": "2018-10-31", "equity": 122594.94}, {"date": "2018-11-30", "equity": 122822.88}, {"date": "2018-12-31", "equity": 123047.38}, {"date": "2019-01-31", "equity": 123379.67}, {"date": "2019-02-28", "equity": 129867.88}, {"date": "2019-03-31", "equity": 134341.26}, {"date": "2019-04-30", "equity": 144707.67}, {"date": "2019-05-31", "equity": 126221.47}, {"date": "2019-06-30", "equity": 126230.75}, {"date": "2019-07-31", "equity": 126932.74}, {"date": "2019-08-31", "equity": 121803.53}, {"date": "2019-09-30", "equity": 126215.43}, {"date": "2019-10-31", "equity": 131266.02}, {"date": "2019-11-30", "equity": 140541.8}, {"date": "2019-12-31", "equity": 148481.12}, {"date": "2020-01-31", "equity": 147831.44}, {"date": "2020-02-29", "equity": 124974.57}, {"date": "2020-03-31", "equity": 139986.74}, {"date": "2020-04-30", "equity": 140372.03}, {"date": "2020-05-31", "equity": 161751.54}, {"date": "2020-06-30", "equity": 166531.23}, {"date": "2020-07-31", "equity": 185996.26}, {"date": "2020-08-31", "equity": 212570.97}, {"date": "2020-09-30", "equity": 195635.58}, {"date": "2020-10-31", "equity": 185117.51}, {"date": "2020-11-30", "equity": 226790.29}, {"date": "2020-12-31", "equity": 243478.01}, {"date": "2021-01-31", "equity": 237880.82}, {"date": "2021-02-28", "equity": 250461.21}, {"date": "2021-03-31", "equity": 272880.13}, {"date": "2021-04-30", "equity": 301819.11}, {"date": "2021-05-31", "equity": 305099.76}, {"date": "2021-06-30", "equity": 318423.72}, {"date": "2021-07-31", "equity": 333285.64}, {"date": "2021-08-31", "equity": 353030.46}, {"date": "2021-09-30", "equity": 319803.61}, {"date": "2021-10-31", "equity": 365470.71}, {"date": "2021-11-30", "equity": 359198.51}, {"date": "2021-12-31", "equity": 390952.44}, {"date": "2022-01-31", "equity": 349525.39}, {"date": "2022-02-28", "equity": 353727.61}, {"date": "2022-03-31", "equity": 390044.74}, {"date": "2022-04-30", "equity": 391217.94}, {"date": "2022-05-31", "equity": 391346.18}, {"date": "2022-06-30", "equity": 391650.07}, {"date": "2022-07-31", "equity": 391791.45}, {"date": "2022-08-31", "equity": 392550.42}, {"date": "2022-09-30", "equity": 393361.99}, {"date": "2022-10-31", "equity": 393985.67}, {"date": "2022-11-30", "equity": 395227.44}, {"date": "2022-12-31", "equity": 396660.6}, {"date": "2023-01-31", "equity": 397788.14}, {"date": "2023-02-28", "equity": 399163.47}, {"date": "2023-03-31", "equity": 400756.55}, {"date": "2023-04-30", "equity": 407485.43}, {"date": "2023-05-31", "equity": 408672.52}, {"date": "2023-06-30", "equity": 417126.74}, {"date": "2023-07-31", "equity": 418737.0}, {"date": "2023-08-31", "equity": 420816.75}, {"date": "2023-09-30", "equity": 422496.26}, {"date": "2023-10-31", "equity": 424316.93}, {"date": "2023-11-30", "equity": 426303.76}, {"date": "2023-12-31", "equity": 457478.99}, {"date": "2024-01-31", "equity": 468868.7}, {"date": "2024-02-29", "equity": 515270.37}, {"date": "2024-03-31", "equity": 546293.34}, {"date": "2024-04-30", "equity": 499429.99}, {"date": "2024-05-31", "equity": 497421.07}, {"date": "2024-06-30", "equity": 528636.14}, {"date": "2024-07-31", "equity": 536828.13}, {"date": "2024-08-31", "equity": 557755.94}, {"date": "2024-09-30", "equity": 578213.09}, {"date": "2024-10-31", "equity": 563785.11}, {"date": "2024-11-30", "equity": 628871.67}, {"date": "2024-12-31", "equity": 594759.85}, {"date": "2025-01-31", "equity": 592600.75}, {"date": "2025-02-28", "equity": 581305.74}, {"date": "2025-03-31", "equity": 513598.39}, {"date": "2025-04-30", "equity": 517696.74}, {"date": "2025-05-31", "equity": 512811.78}, {"date": "2025-06-30", "equity": 554989.14}, {"date": "2025-07-31", "equity": 577479.43}, {"date": "2025-08-31", "equity": 597925.19}, {"date": "2025-09-30", "equity": 637904.39}, {"date": "2025-10-31", "equity": 664244.33}, {"date": "2025-11-30", "equity": 662878.91}, {"date": "2025-12-31", "equity": 660305.76}, {"date": "2026-01-31", "equity": 675924.26}, {"date": "2026-02-28", "equity": 661331.79}, {"date": "2026-03-31", "equity": 592732.87}, {"date": "2026-04-30", "equity": 719322.66}, {"date": "2026-05-31", "equity": 793357.14}, {"date": "2026-06-30", "equity": 771333.91}, {"date": "2026-07-31", "equity": 766869.36}, {"date": "2026-08-31", "equity": 804646.25}, {"date": "2026-09-30", "equity": 794325.3}, {"date": "2026-10-31", "equity": 797133.06}, {"date": "2026-11-30", "equity": 745187.03}, {"date": "2026-12-31", "equity": 759350.5}, {"date": "2026-12-17", "equity": 759350.5}], "ibs_1x": [{"date": "2016-01-31", "equity": 65450.98}, {"date": "2016-02-29", "equity": 64334.63}, {"date": "2016-03-31", "equity": 64605.32}, {"date": "2016-04-30", "equity": 64214.73}, {"date": "2016-05-31", "equity": 64973.43}, {"date": "2016-06-30", "equity": 66063.38}, {"date": "2016-07-31", "equity": 66092.29}, {"date": "2016-08-31", "equity": 66092.29}, {"date": "2016-09-30", "equity": 67188.67}, {"date": "2016-10-31", "equity": 67599.05}, {"date": "2016-11-30", "equity": 67148.91}, {"date": "2016-12-31", "equity": 67632.92}, {"date": "2017-01-31", "equity": 68540.82}, {"date": "2017-02-28", "equity": 68575.3}, {"date": "2017-03-31", "equity": 68890.59}, {"date": "2017-04-30", "equity": 69083.85}, {"date": "2017-05-31", "equity": 69868.89}, {"date": "2017-06-30", "equity": 70777.3}, {"date": "2017-07-31", "equity": 71402.83}, {"date": "2017-08-31", "equity": 73870.64}, {"date": "2017-09-30", "equity": 73923.97}, {"date": "2017-10-31", "equity": 75980.12}, {"date": "2017-11-30", "equity": 76582.39}, {"date": "2017-12-31", "equity": 75659.82}, {"date": "2018-01-31", "equity": 77002.8}, {"date": "2018-02-28", "equity": 76979.99}, {"date": "2018-03-31", "equity": 77684.92}, {"date": "2018-04-30", "equity": 79323.39}, {"date": "2018-05-31", "equity": 79442.24}, {"date": "2018-06-30", "equity": 80362.37}, {"date": "2018-07-31", "equity": 81464.23}, {"date": "2018-08-31", "equity": 83293.73}, {"date": "2018-09-30", "equity": 83049.06}, {"date": "2018-10-31", "equity": 84379.3}, {"date": "2018-11-30", "equity": 85453.95}, {"date": "2018-12-31", "equity": 81744.67}, {"date": "2019-01-31", "equity": 81887.68}, {"date": "2019-02-28", "equity": 82038.99}, {"date": "2019-03-31", "equity": 82182.54}, {"date": "2019-04-30", "equity": 82340.74}, {"date": "2019-05-31", "equity": 83066.29}, {"date": "2019-06-30", "equity": 84286.41}, {"date": "2019-07-31", "equity": 86579.11}, {"date": "2019-08-31", "equity": 84500.18}, {"date": "2019-09-30", "equity": 84301.31}, {"date": "2019-10-31", "equity": 84436.8}, {"date": "2019-11-30", "equity": 84528.24}, {"date": "2019-12-31", "equity": 84622.54}, {"date": "2020-01-31", "equity": 84724.35}, {"date": "2020-02-29", "equity": 75642.42}, {"date": "2020-03-31", "equity": 86359.23}, {"date": "2020-04-30", "equity": 89935.09}, {"date": "2020-05-31", "equity": 89919.37}, {"date": "2020-06-30", "equity": 89919.37}, {"date": "2020-07-31", "equity": 89929.21}, {"date": "2020-08-31", "equity": 92009.01}, {"date": "2020-09-30", "equity": 94925.24}, {"date": "2020-10-31", "equity": 94164.37}, {"date": "2020-11-30", "equity": 95901.7}, {"date": "2020-12-31", "equity": 95874.01}, {"date": "2021-01-31", "equity": 94307.62}, {"date": "2021-02-28", "equity": 96384.91}, {"date": "2021-03-31", "equity": 99187.99}, {"date": "2021-04-30", "equity": 99187.99}, {"date": "2021-05-31", "equity": 100329.03}, {"date": "2021-06-30", "equity": 100307.11}, {"date": "2021-07-31", "equity": 99285.54}, {"date": "2021-08-31", "equity": 100565.2}, {"date": "2021-09-30", "equity": 98140.18}, {"date": "2021-10-31", "equity": 98639.94}, {"date": "2021-11-30", "equity": 100548.24}, {"date": "2021-12-31", "equity": 100548.24}, {"date": "2022-01-31", "equity": 96238.36}, {"date": "2022-02-28", "equity": 101636.73}, {"date": "2022-03-31", "equity": 107741.89}, {"date": "2022-04-30", "equity": 111237.62}, {"date": "2022-05-31", "equity": 112821.17}, {"date": "2022-06-30", "equity": 106449.69}, {"date": "2022-07-31", "equity": 110770.87}, {"date": "2022-08-31", "equity": 109837.35}, {"date": "2022-09-30", "equity": 109344.95}, {"date": "2022-10-31", "equity": 115094.88}, {"date": "2022-11-30", "equity": 116128.27}, {"date": "2022-12-31", "equity": 116624.43}, {"date": "2023-01-31", "equity": 116955.95}, {"date": "2023-02-28", "equity": 118160.76}, {"date": "2023-03-31", "equity": 121976.97}, {"date": "2023-04-30", "equity": 128339.05}, {"date": "2023-05-31", "equity": 128820.51}, {"date": "2023-06-30", "equity": 133883.28}, {"date": "2023-07-31", "equity": 134822.2}, {"date": "2023-08-31", "equity": 136095.58}, {"date": "2023-09-30", "equity": 135502.41}, {"date": "2023-10-31", "equity": 137289.67}, {"date": "2023-11-30", "equity": 137932.51}, {"date": "2023-12-31", "equity": 138522.15}, {"date": "2024-01-31", "equity": 140927.27}, {"date": "2024-02-29", "equity": 143006.82}, {"date": "2024-03-31", "equity": 144986.51}, {"date": "2024-04-30", "equity": 145044.84}, {"date": "2024-05-31", "equity": 145114.57}, {"date": "2024-06-30", "equity": 147067.14}, {"date": "2024-07-31", "equity": 149530.93}, {"date": "2024-08-31", "equity": 150221.35}, {"date": "2024-09-30", "equity": 152492.09}, {"date": "2024-10-31", "equity": 152941.09}, {"date": "2024-11-30", "equity": 153877.7}, {"date": "2024-12-31", "equity": 156106.19}, {"date": "2025-01-31", "equity": 158696.39}, {"date": "2025-02-28", "equity": 153384.57}, {"date": "2025-03-31", "equity": 153572.04}, {"date": "2025-04-30", "equity": 158934.06}, {"date": "2025-05-31", "equity": 161628.5}, {"date": "2025-06-30", "equity": 162169.49}, {"date": "2025-07-31", "equity": 162747.73}, {"date": "2025-08-31", "equity": 163708.15}, {"date": "2025-09-30", "equity": 164248.76}, {"date": "2025-10-31", "equity": 167971.94}, {"date": "2025-11-30", "equity": 167044.66}, {"date": "2025-12-31", "equity": 167919.07}, {"date": "2026-01-31", "equity": 172594.46}, {"date": "2026-02-28", "equity": 177347.13}, {"date": "2026-03-31", "equity": 171456.45}, {"date": "2026-04-30", "equity": 171951.8}, {"date": "2026-05-31", "equity": 172497.57}, {"date": "2026-06-30", "equity": 175522.69}, {"date": "2026-07-31", "equity": 178417.92}, {"date": "2026-08-31", "equity": 178911.74}, {"date": "2026-09-30", "equity": 179420.79}, {"date": "2026-10-31", "equity": 182889.82}, {"date": "2026-11-30", "equity": 191143.82}, {"date": "2026-12-31", "equity": 201497.02}, {"date": "2026-12-17", "equity": 201497.02}], "ibs_2x": [{"date": "2016-01-31", "equity": 66713.21}, {"date": "2016-02-29", "equity": 64491.89}, {"date": "2016-03-31", "equity": 65118.66}, {"date": "2016-04-30", "equity": 64292.18}, {"date": "2016-05-31", "equity": 65845.02}, {"date": "2016-06-30", "equity": 68165.51}, {"date": "2016-07-31", "equity": 68195.34}, {"date": "2016-08-31", "equity": 68195.34}, {"date": "2016-09-30", "equity": 70432.96}, {"date": "2016-10-31", "equity": 71351.42}, {"date": "2016-11-30", "equity": 70454.33}, {"date": "2016-12-31", "equity": 71448.12}, {"date": "2017-01-31", "equity": 73331.24}, {"date": "2017-02-28", "equity": 73368.12}, {"date": "2017-03-31", "equity": 74077.66}, {"date": "2017-04-30", "equity": 74452.15}, {"date": "2017-05-31", "equity": 76182.67}, {"date": "2017-06-30", "equity": 78103.63}, {"date": "2017-07-31", "equity": 79441.66}, {"date": "2017-08-31", "equity": 85063.48}, {"date": "2017-09-30", "equity": 85124.88}, {"date": "2017-10-31", "equity": 89716.38}, {"date": "2017-11-30", "equity": 91062.64}, {"date": "2017-12-31", "equity": 88799.97}, {"date": "2018-01-31", "equity": 91844.12}, {"date": "2018-02-28", "equity": 91456.62}, {"date": "2018-03-31", "equity": 92945.17}, {"date": "2018-04-30", "equity": 96768.02}, {"date": "2018-05-31", "equity": 96913.0}, {"date": "2018-06-30", "equity": 98952.24}, {"date": "2018-07-31", "equity": 101402.69}, {"date": "2018-08-31", "equity": 106209.4}, {"date": "2018-09-30", "equity": 105454.88}, {"date": "2018-10-31", "equity": 108302.18}, {"date": "2018-11-30", "equity": 110717.12}, {"date": "2018-12-31", "equity": 100804.24}, {"date": "2019-01-31", "equity": 100980.59}, {"date": "2019-02-28", "equity": 101167.18}, {"date": "2019-03-31", "equity": 101344.2}, {"date": "2019-04-30", "equity": 101539.29}, {"date": "2019-05-31", "equity": 103190.61}, {"date": "2019-06-30", "equity": 106157.82}, {"date": "2019-07-31", "equity": 111866.91}, {"date": "2019-08-31", "equity": 106220.25}, {"date": "2019-09-30", "equity": 105548.56}, {"date": "2019-10-31", "equity": 105718.19}, {"date": "2019-11-30", "equity": 105832.67}, {"date": "2019-12-31", "equity": 105950.74}, {"date": "2020-01-31", "equity": 106078.21}, {"date": "2020-02-29", "equity": 84665.04}, {"date": "2020-03-31", "equity": 111164.83}, {"date": "2020-04-30", "equity": 120931.23}, {"date": "2020-05-31", "equity": 120910.1}, {"date": "2020-06-30", "equity": 120910.1}, {"date": "2020-07-31", "equity": 120923.32}, {"date": "2020-08-31", "equity": 126611.08}, {"date": "2020-09-30", "equity": 134603.64}, {"date": "2020-10-31", "equity": 132987.03}, {"date": "2020-11-30", "equity": 137595.98}, {"date": "2020-12-31", "equity": 137532.48}, {"date": "2021-01-31", "equity": 132952.84}, {"date": "2021-02-28", "equity": 139187.79}, {"date": "2021-03-31", "equity": 147191.9}, {"date": "2021-04-30", "equity": 147191.9}, {"date": "2021-05-31", "equity": 150635.23}, {"date": "2021-06-30", "equity": 150602.31}, {"date": "2021-07-31", "equity": 147649.05}, {"date": "2021-08-31", "equity": 151681.67}, {"date": "2021-09-30", "equity": 144419.73}, {"date": "2021-10-31", "equity": 146117.64}, {"date": "2021-11-30", "equity": 152080.34}, {"date": "2021-12-31", "equity": 152080.34}, {"date": "2022-01-31", "equity": 139315.73}, {"date": "2022-02-28", "equity": 155327.66}, {"date": "2022-03-31", "equity": 174292.7}, {"date": "2022-04-30", "equity": 186122.5}, {"date": "2022-05-31", "equity": 190910.95}, {"date": "2022-06-30", "equity": 169278.47}, {"date": "2022-07-31", "equity": 183101.35}, {"date": "2022-08-31", "equity": 179564.46}, {"date": "2022-09-30", "equity": 177793.43}, {"date": "2022-10-31", "equity": 196371.88}, {"date": "2022-11-30", "equity": 199520.66}, {"date": "2022-12-31", "equity": 200908.5}, {"date": "2023-01-31", "equity": 201479.6}, {"date": "2023-02-28", "equity": 205197.19}, {"date": "2023-03-31", "equity": 218030.82}, {"date": "2023-04-30", "equity": 240671.44}, {"date": "2023-05-31", "equity": 241574.3}, {"date": "2023-06-30", "equity": 260146.02}, {"date": "2023-07-31", "equity": 263077.29}, {"date": "2023-08-31", "equity": 267353.01}, {"date": "2023-09-30", "equity": 264257.61}, {"date": "2023-10-31", "equity": 270392.88}, {"date": "2023-11-30", "equity": 271658.98}, {"date": "2023-12-31", "equity": 272820.27}, {"date": "2024-01-31", "equity": 281299.59}, {"date": "2024-02-29", "equity": 288672.67}, {"date": "2024-03-31", "equity": 295675.21}, {"date": "2024-04-30", "equity": 294896.6}, {"date": "2024-05-31", "equity": 295233.86}, {"date": "2024-06-30", "equity": 302202.43}, {"date": "2024-07-31", "equity": 310724.62}, {"date": "2024-08-31", "equity": 312159.31}, {"date": "2024-09-30", "equity": 320314.19}, {"date": "2024-10-31", "equity": 321064.42}, {"date": "2024-11-30", "equity": 323716.51}, {"date": "2024-12-31", "equity": 331945.94}, {"date": "2025-01-31", "equity": 341820.59}, {"date": "2025-02-28", "equity": 317920.78}, {"date": "2025-03-31", "equity": 317725.89}, {"date": "2025-04-30", "equity": 332550.15}, {"date": "2025-05-31", "equity": 342583.16}, {"date": "2025-06-30", "equity": 343729.82}, {"date": "2025-07-31", "equity": 344955.44}, {"date": "2025-08-31", "equity": 347902.53}, {"date": "2025-09-30", "equity": 349051.39}, {"date": "2025-10-31", "equity": 364028.21}, {"date": "2025-11-30", "equity": 358866.26}, {"date": "2025-12-31", "equity": 361718.39}, {"date": "2026-01-31", "equity": 381121.46}, {"date": "2026-02-28", "equity": 401436.9}, {"date": "2026-03-31", "equity": 372741.92}, {"date": "2026-04-30", "equity": 373818.81}, {"date": "2026-05-31", "equity": 375005.3}, {"date": "2026-06-30", "equity": 385787.69}, {"date": "2026-07-31", "equity": 397274.07}, {"date": "2026-08-31", "equity": 398373.63}, {"date": "2026-09-30", "equity": 399507.1}, {"date": "2026-10-31", "equity": 414277.65}, {"date": "2026-11-30", "equity": 444815.46}, {"date": "2026-12-31", "equity": 492291.46}, {"date": "2026-12-17", "equity": 492291.46}], "cta": [{"date": "2016-01-31", "equity": 64639.14}, {"date": "2016-02-29", "equity": 64555.67}, {"date": "2016-03-31", "equity": 64592.59}, {"date": "2016-04-30", "equity": 64892.9}, {"date": "2016-05-31", "equity": 63402.07}, {"date": "2016-06-30", "equity": 66688.87}, {"date": "2016-07-31", "equity": 67943.11}, {"date": "2016-08-31", "equity": 66571.84}, {"date": "2016-09-30", "equity": 66115.55}, {"date": "2016-10-31", "equity": 64531.11}, {"date": "2016-11-30", "equity": 68076.19}, {"date": "2016-12-31", "equity": 69345.31}, {"date": "2017-01-31", "equity": 68631.49}, {"date": "2017-02-28", "equity": 71317.05}, {"date": "2017-03-31", "equity": 70789.48}, {"date": "2017-04-30", "equity": 71607.54}, {"date": "2017-05-31", "equity": 72379.37}, {"date": "2017-06-30", "equity": 72265.44}, {"date": "2017-07-31", "equity": 72316.99}, {"date": "2017-08-31", "equity": 74007.08}, {"date": "2017-09-30", "equity": 72947.52}, {"date": "2017-10-31", "equity": 75763.66}, {"date": "2017-11-30", "equity": 78311.54}, {"date": "2017-12-31", "equity": 80177.55}, {"date": "2018-01-31", "equity": 83164.87}, {"date": "2018-02-28", "equity": 79011.44}, {"date": "2018-03-31", "equity": 78692.89}, {"date": "2018-04-30", "equity": 78617.42}, {"date": "2018-05-31", "equity": 79930.98}, {"date": "2018-06-30", "equity": 79300.86}, {"date": "2018-07-31", "equity": 80166.82}, {"date": "2018-08-31", "equity": 81451.15}, {"date": "2018-09-30", "equity": 81900.14}, {"date": "2018-10-31", "equity": 78143.39}, {"date": "2018-11-30", "equity": 79276.04}, {"date": "2018-12-31", "equity": 76762.43}, {"date": "2019-01-31", "equity": 77788.07}, {"date": "2019-02-28", "equity": 76713.01}, {"date": "2019-03-31", "equity": 76208.85}, {"date": "2019-04-30", "equity": 76879.31}, {"date": "2019-05-31", "equity": 76209.29}, {"date": "2019-06-30", "equity": 76769.82}, {"date": "2019-07-31", "equity": 77848.67}, {"date": "2019-08-31", "equity": 83289.77}, {"date": "2019-09-30", "equity": 82360.69}, {"date": "2019-10-31", "equity": 82146.86}, {"date": "2019-11-30", "equity": 81695.97}, {"date": "2019-12-31", "equity": 82233.64}, {"date": "2020-01-31", "equity": 80979.32}, {"date": "2020-02-29", "equity": 80588.61}, {"date": "2020-03-31", "equity": 85284.45}, {"date": "2020-04-30", "equity": 86979.15}, {"date": "2020-05-31", "equity": 87169.04}, {"date": "2020-06-30", "equity": 87745.43}, {"date": "2020-07-31", "equity": 93835.24}, {"date": "2020-08-31", "equity": 93300.55}, {"date": "2020-09-30", "equity": 90952.62}, {"date": "2020-10-31", "equity": 88722.08}, {"date": "2020-11-30", "equity": 89478.6}, {"date": "2020-12-31", "equity": 91307.92}, {"date": "2021-01-31", "equity": 90754.02}, {"date": "2021-02-28", "equity": 96575.65}, {"date": "2021-03-31", "equity": 97770.74}, {"date": "2021-04-30", "equity": 102106.52}, {"date": "2021-05-31", "equity": 103520.25}, {"date": "2021-06-30", "equity": 101666.82}, {"date": "2021-07-31", "equity": 103668.75}, {"date": "2021-08-31", "equity": 104625.76}, {"date": "2021-09-30", "equity": 104144.86}, {"date": "2021-10-31", "equity": 108837.32}, {"date": "2021-11-30", "equity": 104920.76}, {"date": "2021-12-31", "equity": 105310.16}, {"date": "2022-01-31", "equity": 105263.62}, {"date": "2022-02-28", "equity": 108047.21}, {"date": "2022-03-31", "equity": 113138.05}, {"date": "2022-04-30", "equity": 116184.22}, {"date": "2022-05-31", "equity": 114959.44}, {"date": "2022-06-30", "equity": 114757.85}, {"date": "2022-07-31", "equity": 115774.83}, {"date": "2022-08-31", "equity": 118837.78}, {"date": "2022-09-30", "equity": 123614.45}, {"date": "2022-10-31", "equity": 123037.12}, {"date": "2022-11-30", "equity": 118446.91}, {"date": "2022-12-31", "equity": 117607.46}, {"date": "2023-01-31", "equity": 117941.76}, {"date": "2023-02-28", "equity": 113173.15}, {"date": "2023-03-31", "equity": 113958.45}, {"date": "2023-04-30", "equity": 114402.78}, {"date": "2023-05-31", "equity": 112992.04}, {"date": "2023-06-30", "equity": 115317.96}, {"date": "2023-07-31", "equity": 118558.62}, {"date": "2023-08-31", "equity": 116798.95}, {"date": "2023-09-30", "equity": 114377.74}, {"date": "2023-10-31", "equity": 113922.23}, {"date": "2023-11-30", "equity": 115697.04}, {"date": "2023-12-31", "equity": 118885.33}, {"date": "2024-01-31", "equity": 119173.72}, {"date": "2024-02-29", "equity": 124688.66}, {"date": "2024-03-31", "equity": 129419.71}, {"date": "2024-04-30", "equity": 129349.92}, {"date": "2024-05-31", "equity": 130460.81}, {"date": "2024-06-30", "equity": 133623.89}, {"date": "2024-07-31", "equity": 134398.94}, {"date": "2024-08-31", "equity": 138010.99}, {"date": "2024-09-30", "equity": 140910.44}, {"date": "2024-10-31", "equity": 139303.15}, {"date": "2024-11-30", "equity": 138559.81}, {"date": "2024-12-31", "equity": 136868.88}, {"date": "2025-01-31", "equity": 138289.84}, {"date": "2025-02-28", "equity": 137641.6}, {"date": "2025-03-31", "equity": 141501.49}, {"date": "2025-04-30", "equity": 141969.07}, {"date": "2025-05-31", "equity": 142095.73}, {"date": "2025-06-30", "equity": 143162.91}, {"date": "2025-07-31", "equity": 144407.85}, {"date": "2025-08-31", "equity": 149151.0}, {"date": "2025-09-30", "equity": 162657.84}, {"date": "2025-10-31", "equity": 169369.88}, {"date": "2025-11-30", "equity": 171871.95}, {"date": "2025-12-31", "equity": 171535.4}, {"date": "2026-01-31", "equity": 180651.09}, {"date": "2026-02-28", "equity": 184992.02}, {"date": "2026-03-31", "equity": 187217.55}, {"date": "2026-04-30", "equity": 190015.88}, {"date": "2026-05-31", "equity": 191923.29}, {"date": "2026-06-30", "equity": 186001.56}, {"date": "2026-07-31", "equity": 182782.94}, {"date": "2026-08-31", "equity": 187571.13}, {"date": "2026-09-30", "equity": 192047.61}, {"date": "2026-10-31", "equity": 194915.89}, {"date": "2026-11-30", "equity": 186611.06}, {"date": "2026-12-31", "equity": 192868.02}, {"date": "2026-12-17", "equity": 192868.02}], "fut_gold": [{"date": "2016-01-31", "equity": 64117.02}, {"date": "2016-02-29", "equity": 64117.02}, {"date": "2016-03-31", "equity": 64288.47}, {"date": "2016-04-30", "equity": 67183.16}, {"date": "2016-05-31", "equity": 63305.4}, {"date": "2016-06-30", "equity": 68689.5}, {"date": "2016-07-31", "equity": 70313.46}, {"date": "2016-08-31", "equity": 68118.8}, {"date": "2016-09-30", "equity": 68466.86}, {"date": "2016-10-31", "equity": 66302.7}, {"date": "2016-11-30", "equity": 67016.99}, {"date": "2016-12-31", "equity": 67031.63}, {"date": "2017-01-31", "equity": 67060.98}, {"date": "2017-02-28", "equity": 67094.71}, {"date": "2017-03-31", "equity": 67082.98}, {"date": "2017-04-30", "equity": 67132.92}, {"date": "2017-05-31", "equity": 67143.19}, {"date": "2017-06-30", "equity": 65784.47}, {"date": "2017-07-31", "equity": 64564.58}, {"date": "2017-08-31", "equity": 64638.04}, {"date": "2017-09-30", "equity": 62554.35}, {"date": "2017-10-31", "equity": 62137.22}, {"date": "2017-11-30", "equity": 62171.19}, {"date": "2017-12-31", "equity": 62217.43}, {"date": "2018-01-31", "equity": 62299.12}, {"date": "2018-02-28", "equity": 62350.89}, {"date": "2018-03-31", "equity": 62432.03}, {"date": "2018-04-30", "equity": 62496.92}, {"date": "2018-05-31", "equity": 62590.56}, {"date": "2018-06-30", "equity": 62683.67}, {"date": "2018-07-31", "equity": 62770.71}, {"date": "2018-08-31", "equity": 62870.23}, {"date": "2018-09-30", "equity": 62958.22}, {"date": "2018-10-31", "equity": 63065.63}, {"date": "2018-11-30", "equity": 63182.89}, {"date": "2018-12-31", "equity": 63298.38}, {"date": "2019-01-31", "equity": 65292.38}, {"date": "2019-02-28", "equity": 65070.89}, {"date": "2019-03-31", "equity": 64201.64}, {"date": "2019-04-30", "equity": 63818.17}, {"date": "2019-05-31", "equity": 63851.87}, {"date": "2019-06-30", "equity": 68140.76}, {"date": "2019-07-31", "equity": 69057.34}, {"date": "2019-08-31", "equity": 73685.46}, {"date": "2019-09-30", "equity": 71210.28}, {"date": "2019-10-31", "equity": 73548.61}, {"date": "2019-11-30", "equity": 71397.14}, {"date": "2019-12-31", "equity": 74105.58}, {"date": "2020-01-31", "equity": 77290.61}, {"date": "2020-02-29", "equity": 76462.26}, {"date": "2020-03-31", "equity": 77565.38}, {"date": "2020-04-30", "equity": 82487.35}, {"date": "2020-05-31", "equity": 85779.27}, {"date": "2020-06-30", "equity": 88168.64}, {"date": "2020-07-31", "equity": 96126.44}, {"date": "2020-08-31", "equity": 96899.19}, {"date": "2020-09-30", "equity": 92808.9}, {"date": "2020-10-31", "equity": 92055.13}, {"date": "2020-11-30", "equity": 86943.53}, {"date": "2020-12-31", "equity": 92793.05}, {"date": "2021-01-31", "equity": 90452.26}, {"date": "2021-02-28", "equity": 84641.22}, {"date": "2021-03-31", "equity": 84305.81}, {"date": "2021-04-30", "equity": 84305.81}, {"date": "2021-05-31", "equity": 84296.62}, {"date": "2021-06-30", "equity": 84278.19}, {"date": "2021-07-31", "equity": 84268.97}, {"date": "2021-08-31", "equity": 84259.78}, {"date": "2021-09-30", "equity": 84268.97}, {"date": "2021-10-31", "equity": 84259.78}, {"date": "2021-11-30", "equity": 84241.32}, {"date": "2021-12-31", "equity": 84241.32}, {"date": "2022-01-31", "equity": 84241.32}, {"date": "2022-02-28", "equity": 84222.91}, {"date": "2022-03-31", "equity": 84261.62}, {"date": "2022-04-30", "equity": 84252.43}, {"date": "2022-05-31", "equity": 84280.05}, {"date": "2022-06-30", "equity": 84345.49}, {"date": "2022-07-31", "equity": 84375.94}, {"date": "2022-08-31", "equity": 84539.39}, {"date": "2022-09-30", "equity": 84714.17}, {"date": "2022-10-31", "equity": 84848.49}, {"date": "2022-11-30", "equity": 85115.91}, {"date": "2022-12-31", "equity": 85424.56}, {"date": "2023-01-31", "equity": 85667.39}, {"date": "2023-02-28", "equity": 85963.57}, {"date": "2023-03-31", "equity": 86306.66}, {"date": "2023-04-30", "equity": 86519.99}, {"date": "2023-05-31", "equity": 85317.1}, {"date": "2023-06-30", "equity": 87044.91}, {"date": "2023-07-31", "equity": 87380.94}, {"date": "2023-08-31", "equity": 87814.94}, {"date": "2023-09-30", "equity": 88165.41}, {"date": "2023-10-31", "equity": 88545.34}, {"date": "2023-11-30", "equity": 88959.95}, {"date": "2023-12-31", "equity": 89340.24}, {"date": "2024-01-31", "equity": 88594.95}, {"date": "2024-02-29", "equity": 89261.44}, {"date": "2024-03-31", "equity": 91369.8}, {"date": "2024-04-30", "equity": 91764.7}, {"date": "2024-05-31", "equity": 92184.37}, {"date": "2024-06-30", "equity": 92552.41}, {"date": "2024-07-31", "equity": 92969.69}, {"date": "2024-08-31", "equity": 95112.19}, {"date": "2024-09-30", "equity": 100493.24}, {"date": "2024-10-31", "equity": 104298.77}, {"date": "2024-11-30", "equity": 104629.3}, {"date": "2024-12-31", "equity": 104307.34}, {"date": "2025-01-31", "equity": 105729.01}, {"date": "2025-02-28", "equity": 106071.32}, {"date": "2025-03-31", "equity": 114492.86}, {"date": "2025-04-30", "equity": 122104.65}, {"date": "2025-05-31", "equity": 121432.26}, {"date": "2025-06-30", "equity": 122535.06}, {"date": "2025-07-31", "equity": 122432.58}, {"date": "2025-08-31", "equity": 126799.24}, {"date": "2025-09-30", "equity": 137100.15}, {"date": "2025-10-31", "equity": 141958.23}, {"date": "2025-11-30", "equity": 151570.15}, {"date": "2025-12-31", "equity": 155158.09}, {"date": "2026-01-31", "equity": 170101.0}, {"date": "2026-02-28", "equity": 188624.01}, {"date": "2026-03-31", "equity": 167531.57}, {"date": "2026-04-30", "equity": 173910.03}, {"date": "2026-05-31", "equity": 174462.01}, {"date": "2026-06-30", "equity": 174937.33}, {"date": "2026-07-31", "equity": 175527.04}, {"date": "2026-08-31", "equity": 176012.86}, {"date": "2026-09-30", "equity": 176513.66}, {"date": "2026-10-31", "equity": 177137.59}, {"date": "2026-11-30", "equity": 177676.42}, {"date": "2026-12-31", "equity": 178001.15}, {"date": "2026-12-17", "equity": 178001.15}], "fut_atr": [{"date": "2016-01-31", "equity": 62552.04}, {"date": "2016-02-29", "equity": 62552.04}, {"date": "2016-03-31", "equity": 62552.04}, {"date": "2016-04-30", "equity": 62579.43}, {"date": "2016-05-31", "equity": 62579.43}, {"date": "2016-06-30", "equity": 63023.94}, {"date": "2016-07-31", "equity": 63051.52}, {"date": "2016-08-31", "equity": 63051.52}, {"date": "2016-09-30", "equity": 64320.76}, {"date": "2016-10-31", "equity": 64334.83}, {"date": "2016-11-30", "equity": 64972.51}, {"date": "2016-12-31", "equity": 65239.61}, {"date": "2017-01-31", "equity": 65717.17}, {"date": "2017-02-28", "equity": 65750.23}, {"date": "2017-03-31", "equity": 65835.86}, {"date": "2017-04-30", "equity": 65884.87}, {"date": "2017-05-31", "equity": 66604.38}, {"date": "2017-06-30", "equity": 66672.89}, {"date": "2017-07-31", "equity": 66694.76}, {"date": "2017-08-31", "equity": 67752.48}, {"date": "2017-09-30", "equity": 67801.39}, {"date": "2017-10-31", "equity": 67848.85}, {"date": "2017-11-30", "equity": 67885.95}, {"date": "2017-12-31", "equity": 67936.44}, {"date": "2018-01-31", "equity": 68025.64}, {"date": "2018-02-28", "equity": 65635.45}, {"date": "2018-03-31", "equity": 66258.57}, {"date": "2018-04-30", "equity": 66327.43}, {"date": "2018-05-31", "equity": 66426.81}, {"date": "2018-06-30", "equity": 66834.36}, {"date": "2018-07-31", "equity": 67700.95}, {"date": "2018-08-31", "equity": 67808.28}, {"date": "2018-09-30", "equity": 67903.19}, {"date": "2018-10-31", "equity": 69659.54}, {"date": "2018-11-30", "equity": 69778.15}, {"date": "2018-12-31", "equity": 67803.97}, {"date": "2019-01-31", "equity": 67922.59}, {"date": "2019-02-28", "equity": 68048.09}, {"date": "2019-03-31", "equity": 68167.16}, {"date": "2019-04-30", "equity": 68298.38}, {"date": "2019-05-31", "equity": 69031.43}, {"date": "2019-06-30", "equity": 70005.48}, {"date": "2019-07-31", "equity": 70131.78}, {"date": "2019-08-31", "equity": 72344.26}, {"date": "2019-09-30", "equity": 72461.33}, {"date": "2019-10-31", "equity": 72577.79}, {"date": "2019-11-30", "equity": 72656.38}, {"date": "2019-12-31", "equity": 72737.44}, {"date": "2020-01-31", "equity": 73800.18}, {"date": "2020-02-29", "equity": 68112.89}, {"date": "2020-03-31", "equity": 68408.94}, {"date": "2020-04-30", "equity": 68395.47}, {"date": "2020-05-31", "equity": 68383.52}, {"date": "2020-06-30", "equity": 69686.49}, {"date": "2020-07-31", "equity": 69694.11}, {"date": "2020-08-31", "equity": 69694.11}, {"date": "2020-09-30", "equity": 71025.23}, {"date": "2020-10-31", "equity": 71031.16}, {"date": "2020-11-30", "equity": 71394.53}, {"date": "2020-12-31", "equity": 71396.88}, {"date": "2021-01-31", "equity": 71396.88}, {"date": "2021-02-28", "equity": 70533.43}, {"date": "2021-03-31", "equity": 71515.33}, {"date": "2021-04-30", "equity": 71515.33}, {"date": "2021-05-31", "equity": 73474.96}, {"date": "2021-06-30", "equity": 73458.91}, {"date": "2021-07-31", "equity": 74268.94}, {"date": "2021-08-31", "equity": 74260.84}, {"date": "2021-09-30", "equity": 74087.61}, {"date": "2021-10-31", "equity": 75029.16}, {"date": "2021-11-30", "equity": 75012.72}, {"date": "2021-12-31", "equity": 75012.72}, {"date": "2022-01-31", "equity": 72721.05}, {"date": "2022-02-28", "equity": 72705.16}, {"date": "2022-03-31", "equity": 72738.57}, {"date": "2022-04-30", "equity": 73385.49}, {"date": "2022-05-31", "equity": 74751.67}, {"date": "2022-06-30", "equity": 72717.65}, {"date": "2022-07-31", "equity": 72743.9}, {"date": "2022-08-31", "equity": 73487.39}, {"date": "2022-09-30", "equity": 73398.59}, {"date": "2022-10-31", "equity": 77162.02}, {"date": "2022-11-30", "equity": 77405.22}, {"date": "2022-12-31", "equity": 77977.59}, {"date": "2023-01-31", "equity": 78199.25}, {"date": "2023-02-28", "equity": 78470.03}, {"date": "2023-03-31", "equity": 81659.08}, {"date": "2023-04-30", "equity": 81955.52}, {"date": "2023-05-31", "equity": 82262.97}, {"date": "2023-06-30", "equity": 82641.91}, {"date": "2023-07-31", "equity": 82960.94}, {"date": "2023-08-31", "equity": 83631.98}, {"date": "2023-09-30", "equity": 83542.2}, {"date": "2023-10-31", "equity": 82495.91}, {"date": "2023-11-30", "equity": 82882.19}, {"date": "2023-12-31", "equity": 83236.49}, {"date": "2024-01-31", "equity": 84813.92}, {"date": "2024-02-29", "equity": 85190.79}, {"date": "2024-03-31", "equity": 85540.2}, {"date": "2024-04-30", "equity": 86459.68}, {"date": "2024-05-31", "equity": 86855.09}, {"date": "2024-06-30", "equity": 87201.85}, {"date": "2024-07-31", "equity": 89342.25}, {"date": "2024-08-31", "equity": 91021.22}, {"date": "2024-09-30", "equity": 93029.61}, {"date": "2024-10-31", "equity": 93373.56}, {"date": "2024-11-30", "equity": 95171.26}, {"date": "2024-12-31", "equity": 98626.23}, {"date": "2025-01-31", "equity": 98971.4}, {"date": "2025-02-28", "equity": 97770.76}, {"date": "2025-03-31", "equity": 92722.22}, {"date": "2025-04-30", "equity": 102839.48}, {"date": "2025-05-31", "equity": 103212.98}, {"date": "2025-06-30", "equity": 103558.44}, {"date": "2025-07-31", "equity": 103927.7}, {"date": "2025-08-31", "equity": 105488.42}, {"date": "2025-09-30", "equity": 105836.77}, {"date": "2025-10-31", "equity": 106208.34}, {"date": "2025-11-30", "equity": 106513.78}, {"date": "2025-12-31", "equity": 106817.35}, {"date": "2026-01-31", "equity": 110478.7}, {"date": "2026-02-28", "equity": 110773.72}, {"date": "2026-03-31", "equity": 112897.51}, {"date": "2026-04-30", "equity": 113223.68}, {"date": "2026-05-31", "equity": 113583.05}, {"date": "2026-06-30", "equity": 114716.58}, {"date": "2026-07-31", "equity": 116930.52}, {"date": "2026-08-31", "equity": 118540.4}, {"date": "2026-09-30", "equity": 118877.68}, {"date": "2026-10-31", "equity": 118874.67}, {"date": "2026-11-30", "equity": 124724.37}, {"date": "2026-12-31", "equity": 124952.33}, {"date": "2026-12-17", "equity": 124952.33}], "ibs_xgb": [{"date": "2016-01-31", "equity": 65179.24}, {"date": "2016-02-29", "equity": 64067.53}, {"date": "2016-03-31", "equity": 64337.1}, {"date": "2016-04-30", "equity": 63948.12}, {"date": "2016-05-31", "equity": 64703.68}, {"date": "2016-06-30", "equity": 65789.1}, {"date": "2016-07-31", "equity": 65817.89}, {"date": "2016-08-31", "equity": 65817.89}, {"date": "2016-09-30", "equity": 66909.72}, {"date": "2016-10-31", "equity": 67318.4}, {"date": "2016-11-30", "equity": 66870.12}, {"date": "2016-12-31", "equity": 67352.13}, {"date": "2017-01-31", "equity": 68256.26}, {"date": "2017-02-28", "equity": 68290.59}, {"date": "2017-03-31", "equity": 68604.57}, {"date": "2017-04-30", "equity": 68797.03}, {"date": "2017-05-31", "equity": 69578.81}, {"date": "2017-06-30", "equity": 70483.45}, {"date": "2017-07-31", "equity": 71106.38}, {"date": "2017-08-31", "equity": 73563.95}, {"date": "2017-09-30", "equity": 73617.06}, {"date": "2017-10-31", "equity": 75664.67}, {"date": "2017-11-30", "equity": 76264.44}, {"date": "2017-12-31", "equity": 75345.7}, {"date": "2018-01-31", "equity": 76683.11}, {"date": "2018-02-28", "equity": 75525.19}, {"date": "2018-03-31", "equity": 76216.8}, {"date": "2018-04-30", "equity": 77060.14}, {"date": "2018-05-31", "equity": 77175.6}, {"date": "2018-06-30", "equity": 78069.48}, {"date": "2018-07-31", "equity": 79139.91}, {"date": "2018-08-31", "equity": 80917.21}, {"date": "2018-09-30", "equity": 80679.52}, {"date": "2018-10-31", "equity": 81971.8}, {"date": "2018-11-30", "equity": 83015.79}, {"date": "2018-12-31", "equity": 79412.35}, {"date": "2019-01-31", "equity": 79551.27}, {"date": "2019-02-28", "equity": 79698.26}, {"date": "2019-03-31", "equity": 79837.72}, {"date": "2019-04-30", "equity": 79991.41}, {"date": "2019-05-31", "equity": 80696.25}, {"date": "2019-06-30", "equity": 81881.56}, {"date": "2019-07-31", "equity": 84108.85}, {"date": "2019-08-31", "equity": 82089.24}, {"date": "2019-09-30", "equity": 81896.04}, {"date": "2019-10-31", "equity": 82027.66}, {"date": "2019-11-30", "equity": 82116.49}, {"date": "2019-12-31", "equity": 82208.1}, {"date": "2020-01-31", "equity": 82307.0}, {"date": "2020-02-29", "equity": 73484.2}, {"date": "2020-03-31", "equity": 83895.24}, {"date": "2020-04-30", "equity": 87369.07}, {"date": "2020-05-31", "equity": 87353.81}, {"date": "2020-06-30", "equity": 87353.81}, {"date": "2020-07-31", "equity": 87363.36}, {"date": "2020-08-31", "equity": 89383.82}, {"date": "2020-09-30", "equity": 92216.85}, {"date": "2020-10-31", "equity": 91477.68}, {"date": "2020-11-30", "equity": 93165.45}, {"date": "2020-12-31", "equity": 93138.54}, {"date": "2021-01-31", "equity": 91616.85}, {"date": "2021-02-28", "equity": 93634.87}, {"date": "2021-03-31", "equity": 96357.97}, {"date": "2021-04-30", "equity": 96357.97}, {"date": "2021-05-31", "equity": 97466.46}, {"date": "2021-06-30", "equity": 97445.16}, {"date": "2021-07-31", "equity": 96452.74}, {"date": "2021-08-31", "equity": 97695.89}, {"date": "2021-09-30", "equity": 95340.05}, {"date": "2021-10-31", "equity": 95825.56}, {"date": "2021-11-30", "equity": 97679.41}, {"date": "2021-12-31", "equity": 97679.41}, {"date": "2022-01-31", "equity": 93492.5}, {"date": "2022-02-28", "equity": 98736.85}, {"date": "2022-03-31", "equity": 104667.81}, {"date": "2022-04-30", "equity": 108063.81}, {"date": "2022-05-31", "equity": 109602.17}, {"date": "2022-06-30", "equity": 103412.48}, {"date": "2022-07-31", "equity": 107610.37}, {"date": "2022-08-31", "equity": 106703.48}, {"date": "2022-09-30", "equity": 106225.13}, {"date": "2022-10-31", "equity": 111811.0}, {"date": "2022-11-30", "equity": 112814.91}, {"date": "2022-12-31", "equity": 113296.92}, {"date": "2023-01-31", "equity": 113618.97}, {"date": "2023-02-28", "equity": 114789.41}, {"date": "2023-03-31", "equity": 118496.74}, {"date": "2023-04-30", "equity": 124677.3}, {"date": "2023-05-31", "equity": 125145.02}, {"date": "2023-06-30", "equity": 130063.34}, {"date": "2023-07-31", "equity": 130975.47}, {"date": "2023-08-31", "equity": 132212.52}, {"date": "2023-09-30", "equity": 131636.27}, {"date": "2023-10-31", "equity": 133372.53}, {"date": "2023-11-30", "equity": 133997.04}, {"date": "2023-12-31", "equity": 134569.85}, {"date": "2024-01-31", "equity": 136906.35}, {"date": "2024-02-29", "equity": 138926.57}, {"date": "2024-03-31", "equity": 140849.77}, {"date": "2024-04-30", "equity": 140906.44}, {"date": "2024-05-31", "equity": 140974.18}, {"date": "2024-06-30", "equity": 142871.04}, {"date": "2024-07-31", "equity": 145264.53}, {"date": "2024-08-31", "equity": 145935.26}, {"date": "2024-09-30", "equity": 148141.21}, {"date": "2024-10-31", "equity": 148577.39}, {"date": "2024-11-30", "equity": 149487.28}, {"date": "2024-12-31", "equity": 151652.19}, {"date": "2025-01-31", "equity": 154168.48}, {"date": "2025-02-28", "equity": 149008.23}, {"date": "2025-03-31", "equity": 149190.34}, {"date": "2025-04-30", "equity": 154399.37}, {"date": "2025-05-31", "equity": 157016.94}, {"date": "2025-06-30", "equity": 157542.49}, {"date": "2025-07-31", "equity": 158104.23}, {"date": "2025-08-31", "equity": 159037.25}, {"date": "2025-09-30", "equity": 159562.43}, {"date": "2025-10-31", "equity": 163179.39}, {"date": "2025-11-30", "equity": 162278.56}, {"date": "2025-12-31", "equity": 163128.02}, {"date": "2026-01-31", "equity": 167670.02}, {"date": "2026-02-28", "equity": 172287.09}, {"date": "2026-03-31", "equity": 166564.48}, {"date": "2026-04-30", "equity": 167045.7}, {"date": "2026-05-31", "equity": 167575.89}, {"date": "2026-06-30", "equity": 170514.7}, {"date": "2026-07-31", "equity": 173327.33}, {"date": "2026-08-31", "equity": 173807.06}, {"date": "2026-09-30", "equity": 174301.58}, {"date": "2026-10-31", "equity": 177671.63}, {"date": "2026-11-30", "equity": 185690.13}, {"date": "2026-12-31", "equity": 195747.93}, {"date": "2026-12-17", "equity": 195747.93}]}, "ledgers": {"haa_1x": [{"date": "2026-12-17", "equity": 64103.0, "day_ret": 0.0, "day_pnl": 0.0, "dd": 0.0, "status": "🔵 ACTIVE", "weights": "BIL:100%", "note": "Hold 100% BIL | Live Canary: TIP -0.5%, SPY -0.9% (Canary OFF (TIP -0.5%) -> 100% BIL (IEF -0.1% vs BIL +1.7%))"}], "haa_2x": [{"date": "2026-12-17", "equity": 64103.0, "day_ret": 0.0, "day_pnl": 0.0, "dd": 0.0, "status": "🔵 ACTIVE", "weights": "BIL:100%", "note": "Hold 100% BIL | Live Canary: TIP -0.5%, SPY -0.9% (Canary OFF (TIP -0.5%) -> 100% BIL (IEF -0.1% vs BIL +1.7%))"}], "ibs_1x": [{"date": "2026-12-17", "equity": 66893.2, "day_ret": 4.353, "day_pnl": 2790.2, "dd": 0.0, "status": "🔵 ACTIVE", "weights": "BIL:100%", "note": "Hold 100% BIL | QQQ IBS=0.98, RSI(2)=91.8 (entry: IBS<0.25 & RSI2<15)"}], "ibs_2x": [{"date": "2026-12-17", "equity": 69724.41, "day_ret": 8.769, "day_pnl": 5621.41, "dd": 0.0, "status": "🔵 ACTIVE", "weights": "BIL:100%", "note": "Hold 100% BIL | QQQ IBS=0.98, RSI(2)=91.8 (entry: IBS<0.25 & RSI2<15)"}], "cta": [{"date": "2026-12-17", "equity": 63598.58, "day_ret": -0.787, "day_pnl": -504.42, "dd": -0.79, "status": "🔵 ACTIVE", "weights": "UUP:150%", "note": "VOL_TARGET_10PCT | Gross=1.50x | UUP:150%"}], "fut_gold": [{"date": "2026-12-17", "equity": 64103.0, "day_ret": 0.0, "day_pnl": 0.0, "dd": 0.0, "status": "🔵 ACTIVE", "weights": "BIL:100%", "note": "FLAT -> 100% BIL | GC mom -11.2%, ZN mom -2.0% | 1 MGC=$36,897"}], "fut_atr": [{"date": "2026-12-17", "equity": 64103.0, "day_ret": 0.0, "day_pnl": 0.0, "dd": 0.0, "status": "🔵 ACTIVE", "weights": "BIL:100%", "note": "MES:FLAT(Px=7,196,Band=6,791) | MNQ:FLAT(Px=27,386,Band=25,289)"}], "ibs_xgb": [{"date": "2026-12-17", "equity": 66893.2, "day_ret": 4.353, "day_pnl": 2790.2, "dd": 0.0, "status": "🔵 ACTIVE", "weights": "BIL:100%", "note": "NumPy-GB-Logit | Pos=0% QQQ | Last p=0.80 | Filtered 2 knife trades"}]}, "colors": {"haa_1x": "#38bdf8", "haa_2x": "#60a5fa", "ibs_1x": "#a78bfa", "ibs_2x": "#c084fc", "cta": "#f59e0b", "fut_gold": "#eab308", "fut_atr": "#06b6d4", "ibs_xgb": "#f472b6"}, "labels": {"haa_1x": "HAA Simple 1x (SPY/IEF/BIL)", "haa_2x": "HAA Leveraged 2x (SSO/IEF/BIL)", "ibs_1x": "MR-IBS+RSI(2) 1x (QQQ/BIL)", "ibs_2x": "MR-IBS+RSI(2) 2x (QLD/BIL)", "cta": "CTA Multi-Asset Trend (VT10)", "fut_gold": "FUT_GOLD_REGIME (GC&ZN>0)", "fut_atr": "FUT_ATR_RUBBERBAND (ES+NQ)", "ibs_xgb": "MR_IBS_XGB (Walk-Forward ML)"}};
+const CORE_PRESET = new Set(['haa_1x', 'haa_2x', 'ibs_2x', 'cta']);
+const CHART_STATE = {
+  live: { mode: 'pct', log: false, hidden: new Set(), preset: false },
+  bt:   { mode: 'pct', log: false, hidden: new Set(), preset: false }
+};
+let LD_PILL = 'ALL', LD_PAGE = 1;
+const LD_PER_PAGE = 15;
+
+function switchArena(targetArena) {
+  if (targetArena === 'A') {
+    window.location.href = window.location.protocol === 'file:'
+      ? '../../dashboard/shadow_arena_dashboard.html'
+      : 'index.html';
+  }
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'live') renderChart('live');
+  else if (id === 'backtest') renderChart('bt');
+  else if (id === 'ledger') onTrackChange();
+}
+
+function setChartMode(key, mode) {
+  CHART_STATE[key].mode = mode;
+  document.getElementById('btn-' + key + '-pct').classList.toggle('active', mode === 'pct');
+  document.getElementById('btn-' + key + '-usd').classList.toggle('active', mode === 'usd');
+  renderChart(key);
+}
+
+function toggleLogScale(key) {
+  CHART_STATE[key].log = !CHART_STATE[key].log;
+  const b = document.getElementById('btn-' + key + '-log');
+  if (b) b.classList.toggle('active', CHART_STATE[key].log);
+  renderChart(key);
+}
+
+function togglePreset(key) {
+  const st = CHART_STATE[key];
+  st.preset = !st.preset;
+  const b = document.getElementById('btn-' + key + '-core');
+  if (b) b.classList.toggle('active', st.preset);
+  st.hidden.clear();
+  if (st.preset) {
+    Object.keys(DATA[key] || {}).forEach(n => { if (!CORE_PRESET.has(n)) st.hidden.add(n); });
+  }
+  renderChart(key);
+}
+
+function renderChart(key) {
+  const seriesObj = DATA[key] || {};
+  const svg = document.getElementById('svg-' + key);
+  const box = document.getElementById('box-' + key);
+  const tip = document.getElementById('tip-' + key);
+  const leg = document.getElementById('legend-' + key);
+  const st = CHART_STATE[key];
+  const isPct = st.mode === 'pct';
+  const isLog = Boolean(st.log);
+
+  leg.innerHTML = '';
+  const allNames = Object.keys(seriesObj).filter(n => seriesObj[n] && seriesObj[n].length > 0);
+  if (!allNames.length) {
+    svg.innerHTML = '<text x="50%" y="50%" fill="#9ca3af" font-size="13" text-anchor="middle">暫無足夠曲線數據</text>';
+    return;
+  }
+
+  const norm = {};
+  allNames.forEach(n => {
+    const arr = seriesObj[n];
+    const baseEq = Number(arr[0].equity || 64103.0);
+    let peak = baseEq;
+    norm[n] = arr.map(p => {
+      const eq = Number(p.equity);
+      if (eq > peak) peak = eq;
+      const pct = baseEq > 0 ? ((eq / baseEq) - 1.0) * 100.0 : 0.0;
+      const dd = peak > 0 ? ((eq / peak) - 1.0) * 100.0 : 0.0;
+      const ratio = baseEq > 0 ? Math.max(0.05, eq / baseEq) : 1.0;
+      const val = isLog ? Math.log10(ratio) : (isPct ? pct : eq);
+      return { date: p.date, equity: eq, pct: pct, dd: dd, baseEq: baseEq, val: val };
+    });
+  });
+
+  allNames.forEach(n => {
+    const last = norm[n][norm[n].length - 1];
+    const lblVal = isPct
+      ? `${last.pct >= 0 ? '+' : ''}${last.pct.toFixed(last.pct >= 20 || last.pct <= -20 ? 0 : 2)}%`
+      : `$${Math.round(last.equity).toLocaleString()}`;
+    const pill = document.createElement('span');
+    pill.className = 'leg-pill' + (st.hidden.has(n) ? ' off' : '');
+    pill.innerHTML = `<span class="dot" style="background:${DATA.colors[n] || '#38bdf8'}"></span><span>${n.toUpperCase()}</span><span style="color:#94a3b8;font-weight:500">${lblVal}</span>`;
+    pill.onclick = () => {
+      if (st.hidden.has(n)) st.hidden.delete(n);
+      else if (allNames.length - st.hidden.size > 1) st.hidden.add(n);
+      renderChart(key);
+    };
+    leg.appendChild(pill);
+  });
+
+  const names = allNames.filter(n => !st.hidden.has(n));
+  const allDates = Array.from(new Set(names.flatMap(n => norm[n].map(p => p.date))))
+    .sort((a, b) => a === 'Start' ? -1 : (b === 'Start' ? 1 : a.localeCompare(b)));
+  const allVals = names.flatMap(n => norm[n].map(p => p.val));
+  allVals.push(isLog ? 0.0 : (isPct ? 0.0 : 64103.0));
+
+  const rawMin = Math.min(...allVals);
+  const rawMax = Math.max(...allVals);
+  const rawSpan = rawMax - rawMin;
+  const padY = rawSpan > 0 ? rawSpan * 0.10 : (isLog ? 0.05 : (isPct ? 1.0 : 500));
+  const minV = rawMin - padY;
+  const maxV = rawMax + padY;
+  const spanV = Math.max(isLog ? 0.02 : (isPct ? 0.5 : 100), maxV - minV);
+
+  const rawW = box.clientWidth || window.innerWidth || 760;
+  const isMob = rawW < 520;
+  const W = isMob ? Math.max(290, rawW) : Math.max(560, rawW);
+  const H = isMob ? 235 : 315;
+  const pad = isMob ? { l: 48, r: 54, t: 14, b: 26 } : { l: 64, r: 86, t: 18, b: 30 };
+  const fSize = isMob ? 10 : 11;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  const xPos = idx => pad.l + (allDates.length <= 1 ? (W - pad.l - pad.r) * 0.5 : (idx / (allDates.length - 1)) * (W - pad.l - pad.r));
+  const yPos = val => pad.t + (1 - (val - minV) / spanV) * (H - pad.t - pad.b);
+
+  let htmlStr = '<defs>';
+  names.forEach((n, idx) => {
+    const c = DATA.colors[n] || '#38bdf8';
+    htmlStr += `<linearGradient id="g-${key}-${idx}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${c}" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="${c}" stop-opacity="0.01"/>
+    </linearGradient>`;
+  });
+  htmlStr += '</defs>';
+
+  const sampleBase = norm[names[0]][0].baseEq || 64103.0;
+  for (let i = 0; i <= 4; i++) {
+    const v = minV + (spanV * i / 4);
+    const y = yPos(v);
+    htmlStr += `<line x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W - pad.r}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-dasharray="3,4" />`;
+    let yLbl = '';
+    if (isLog) {
+      if (isPct) {
+        const pDec = (Math.pow(10, v) - 1.0) * 100.0;
+        yLbl = `${pDec >= 0 ? '+' : ''}${Math.abs(pDec) >= 10 ? pDec.toFixed(0) : pDec.toFixed(1)}%`;
+      } else {
+        const eqDec = Math.pow(10, v) * sampleBase;
+        yLbl = isMob ? `$${(eqDec / 1000).toFixed(0)}k` : `$${Math.round(eqDec).toLocaleString()}`;
+      }
+    } else {
+      yLbl = isPct
+        ? `${v >= 0 ? '+' : ''}${Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1)}%`
+        : (isMob ? `$${(v / 1000).toFixed(0)}k` : `$${Math.round(v).toLocaleString()}`);
+    }
+    htmlStr += `<text x="${pad.l - 6}" y="${(y + 3.5).toFixed(1)}" fill="#94a3b8" font-size="${fSize}" text-anchor="end">${yLbl}</text>`;
+  }
+
+  const baseLineVal = isLog ? 0.0 : (isPct ? 0.0 : sampleBase);
+  if (baseLineVal >= minV && baseLineVal <= maxV) {
+    const y0 = yPos(baseLineVal);
+    htmlStr += `<line x1="${pad.l}" y1="${y0.toFixed(1)}" x2="${W - pad.r}" y2="${y0.toFixed(1)}" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,4" />`;
+  }
+
+  const maxTicks = Math.min(isMob ? 4 : 6, allDates.length);
+  const tickIdxs = new Set([0, allDates.length - 1]);
+  if (maxTicks > 2) {
+    for (let k = 1; k < maxTicks - 1; k++) tickIdxs.add(Math.round(k * (allDates.length - 1) / (maxTicks - 1)));
+  }
+  Array.from(tickIdxs).sort((a, b) => a - b).forEach(i => {
+    const d = allDates[i];
+    const shortD = d.length === 10 ? (allDates.length > 60 ? d.slice(2, 7) : d.slice(5)) : d;
+    htmlStr += `<text x="${xPos(i).toFixed(1)}" y="${H - 6}" fill="#94a3b8" font-size="${fSize}" text-anchor="middle">${shortD}</text>`;
+  });
+
+  const seriesByDate = {};
+  const endLabels = [];
+  names.forEach((n, idx) => {
+    const color = DATA.colors[n] || '#38bdf8';
+    const mapByDate = Object.fromEntries(norm[n].map(p => [p.date, p]));
+    seriesByDate[n] = mapByDate;
+    const pts = [];
+    allDates.forEach((d, i) => {
+      if (mapByDate[d]) pts.push([xPos(i), yPos(mapByDate[d].val), mapByDate[d]]);
+    });
+    if (pts.length > 1) {
+      const dPath = pts.map((p, k) => `${k === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+      if (names.length === 1) {
+        const areaPath = `${dPath} L${pts[pts.length - 1][0].toFixed(1)},${(H - pad.b).toFixed(1)} L${pts[0][0].toFixed(1)},${(H - pad.b).toFixed(1)} Z`;
+        htmlStr += `<path d="${areaPath}" fill="url(#g-${key}-${idx})" />`;
+      }
+      htmlStr += `<path d="${dPath}" fill="none" stroke="${color}" stroke-width="${names.length === 1 ? '2.5' : '2.1'}" stroke-linejoin="round" stroke-linecap="round" />`;
+    }
+    if (pts.length > 0) {
+      const last = pts[pts.length - 1];
+      htmlStr += `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.6" fill="${color}" stroke="#0b1220" stroke-width="1.4" />`;
+      const txt = isPct
+        ? `${last[2].pct >= 0 ? '+' : ''}${Math.abs(last[2].pct) >= 20 ? last[2].pct.toFixed(0) : last[2].pct.toFixed(1)}%`
+        : `$${(last[2].equity / 1000).toFixed(0)}k`;
+      endLabels.push({ y: last[1], color, text: txt, name: n });
+    }
+  });
+
+  endLabels.sort((a, b) => a.y - b.y);
+  const minGap = isMob ? 13 : 15;
+  for (let i = 1; i < endLabels.length; i++) {
+    if (endLabels[i].y - endLabels[i - 1].y < minGap) endLabels[i].y = endLabels[i - 1].y + minGap;
+  }
+  endLabels.forEach(lb => {
+    const yClamped = Math.min(H - pad.b - 2, Math.max(pad.t + 10, lb.y));
+    htmlStr += `<text x="${(W - pad.r + 6).toFixed(1)}" y="${(yClamped + 3.5).toFixed(1)}" fill="${lb.color}" font-size="${fSize}" font-weight="700">${lb.text}</text>`;
+  });
+
+  htmlStr += `<line id="xhair-${key}" x1="0" y1="${pad.t}" x2="0" y2="${H - pad.b}" stroke="#64748b" stroke-width="1" stroke-dasharray="3,3" style="display:none" />`;
+  htmlStr += `<g id="xdots-${key}"></g>`;
+  htmlStr += `<rect id="hit-${key}" x="${pad.l}" y="${pad.t}" width="${Math.max(10, W - pad.l - pad.r)}" height="${H - pad.t - pad.b}" fill="transparent" style="cursor:crosshair;touch-action:pan-y" />`;
+  svg.innerHTML = htmlStr;
+
+  const hit = document.getElementById('hit-' + key);
+  const xhair = document.getElementById('xhair-' + key);
+  const xdots = document.getElementById('xdots-' + key);
+
+  function showAt(clientX, clientY) {
+    const svgRect = svg.getBoundingClientRect();
+    const scaleX = W / Math.max(1, svgRect.width);
+    const mx = (clientX - svgRect.left) * scaleX;
+    const frac = Math.min(1, Math.max(0, (mx - pad.l) / Math.max(1, W - pad.l - pad.r)));
+    const idx = allDates.length <= 1 ? 0 : Math.round(frac * (allDates.length - 1));
+    const d = allDates[idx];
+    const cx = xPos(idx);
+
+    xhair.setAttribute('x1', cx.toFixed(1));
+    xhair.setAttribute('x2', cx.toFixed(1));
+    xhair.style.display = 'block';
+
+    const items = [];
+    let dotsHtml = '';
+    names.forEach(n => {
+      const p = seriesByDate[n][d];
+      if (!p) return;
+      const c = DATA.colors[n] || '#38bdf8';
+      dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${yPos(p.val).toFixed(1)}" r="4.3" fill="${c}" stroke="#0b1220" stroke-width="1.6" />`;
+      items.push({ name: n, color: c, p });
+    });
+    xdots.innerHTML = dotsHtml;
+    items.sort((a, b) => b.p.pct - a.p.pct);
+
+    const rowsHtml = items.map(it =>
+      `<div style="display:flex;justify-content:space-between;gap:10px">
+        <span><span class="dot" style="background:${it.color}"></span><strong>${it.name.toUpperCase()}</strong></span>
+        <span>${it.p.pct >= 0 ? '+' : ''}${it.p.pct.toFixed(1)}% · $${Math.round(it.p.equity).toLocaleString()}${isMob ? '' : ` <span style="color:#94a3b8">(DD ${it.p.dd.toFixed(1)}%)</span>`}</span>
+      </div>`
+    ).join('');
+    tip.innerHTML = `<div style="color:#94a3b8;font-size:11px;margin-bottom:4px;border-bottom:1px solid #1e293b;padding-bottom:3px">📅 ${d}</div>${rowsHtml}`;
+    tip.style.display = 'block';
+
+    const boxRect = box.getBoundingClientRect();
+    const tipW = tip.offsetWidth || 220;
+    if (isMob) {
+      tip.style.left = Math.max(4, Math.min(boxRect.width - tipW - 4, (boxRect.width - tipW) / 2)) + 'px';
+      tip.style.top = '4px';
+    } else {
+      const rawLeft = clientX - boxRect.left + 14;
+      tip.style.left = (rawLeft + tipW > boxRect.width ? Math.max(8, clientX - boxRect.left - tipW - 14) : rawLeft) + 'px';
+      tip.style.top = Math.max(6, Math.min(boxRect.height - (tip.offsetHeight || 80) - 6, clientY - boxRect.top - 24)) + 'px';
+    }
+  }
+  function hideTip() { xhair.style.display = 'none'; xdots.innerHTML = ''; tip.style.display = 'none'; }
+
+  hit.addEventListener('mousemove', e => showAt(e.clientX, e.clientY));
+  hit.addEventListener('mouseleave', hideTip);
+  hit.addEventListener('touchstart', e => { if (e.touches && e.touches[0]) showAt(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  hit.addEventListener('touchmove', e => { if (e.touches && e.touches[0]) showAt(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  hit.addEventListener('touchend', hideTip);
+}
+
+function onTrackChange() {
+  const trk = document.getElementById('ld-track').value;
+  const rows = (DATA.ledgers && DATA.ledgers[trk]) || [];
+  const monthSel = document.getElementById('ld-month');
+  const months = Array.from(new Set(rows.map(r => String(r.date || '').slice(0, 7)).filter(m => m.length === 7))).sort().reverse();
+  monthSel.innerHTML = '<option value="ALL">全部月份 (' + rows.length + ' 筆)</option>' + months.map(m => `<option value="${m}">${m}</option>`).join('');
+  LD_PAGE = 1;
+  renderLedgerTable();
+}
+
+function setLdPill(val, btn) {
+  LD_PILL = val;
+  document.querySelectorAll('#tab-ledger .pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  LD_PAGE = 1;
+  renderLedgerTable();
+}
+
+function onLdFilterChange() { LD_PAGE = 1; renderLedgerTable(); }
+function changeLdPage(delta) { LD_PAGE = Math.max(1, LD_PAGE + delta); renderLedgerTable(); }
+
+function renderLedgerTable() {
+  const trk = document.getElementById('ld-track').value;
+  const month = document.getElementById('ld-month').value;
+  let rows = (DATA.ledgers && DATA.ledgers[trk]) || [];
+  if (month !== 'ALL') rows = rows.filter(r => String(r.date || '').startsWith(month));
+  if (LD_PILL === 'GAIN') rows = rows.filter(r => Number(r.day_pnl) > 0);
+  else if (LD_PILL === 'LOSS') rows = rows.filter(r => Number(r.day_pnl) < 0);
+
+  const total = rows.length;
+  const totalPages = Math.max(1, Math.ceil(total / LD_PER_PAGE));
+  if (LD_PAGE > totalPages) LD_PAGE = totalPages;
+  const slice = rows.slice((LD_PAGE - 1) * LD_PER_PAGE, LD_PAGE * LD_PER_PAGE);
+
+  const sumPnl = rows.reduce((a, b) => a + Number(b.day_pnl || 0), 0);
+  document.getElementById('ld-summary').innerHTML =
+    `篩選結果：<strong>${total} 日</strong> ｜ 區間累計盈虧：<strong class="${sumPnl>=0?'pos':'neg'}">${sumPnl>=0?'+':''}$${sumPnl.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</strong>`;
+
+  const tbody = document.getElementById('ld-tbody');
+  const mCards = document.getElementById('ld-mobile-cards');
+  if (!slice.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#9ca3af;padding:24px">此篩選條件下暫無帳本紀錄</td></tr>';
+    if (mCards) mCards.innerHTML = '<div style="text-align:center;color:#9ca3af;padding:20px">此篩選條件下暫無帳本紀錄</div>';
+  } else {
+    tbody.innerHTML = slice.map(r => {
+      const pnl = Number(r.day_pnl || 0);
+      const cls = pnl >= 0 ? 'pos' : 'neg';
+      return `<tr>
+        <td><strong>${r.date}</strong></td>
+        <td class="num">$${Number(r.equity).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+        <td class="num ${cls}">${Number(r.day_ret)>=0?'+':''}${Number(r.day_ret).toFixed(2)}%</td>
+        <td class="num ${cls}"><strong>${pnl>=0?'+':''}$${pnl.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})}</strong></td>
+        <td class="num warn">${Number(r.dd).toFixed(2)}%</td>
+        <td><span class="tag ok">${r.status}</span></td>
+        <td><strong>${r.weights}</strong></td>
+        <td class="note-cell">${r.note}</td>
+      </tr>`;
+    }).join('');
+    if (mCards) {
+      mCards.innerHTML = slice.map(r => {
+        const pnl = Number(r.day_pnl || 0);
+        const cls = pnl >= 0 ? 'pos' : 'neg';
+        return `<div class="m-trade-card">
+          <div class="m-trade-top">
+            <div><strong>${r.date}</strong> · ${r.weights}</div>
+            <strong class="${cls}">${pnl>=0?'+':''}$${pnl.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})} (${Number(r.day_ret)>=0?'+':''}${Number(r.day_ret).toFixed(2)}%)</strong>
+          </div>
+          <div class="m-trade-meta">淨值 $${Number(r.equity).toLocaleString(undefined, {minimumFractionDigits:2})} ｜ 回撤 ${Number(r.dd).toFixed(2)}% ｜ ${r.status}</div>
+        </div>`;
+      }).join('');
+    }
+  }
+  document.getElementById('ld-info').textContent = `第 ${LD_PAGE} / ${totalPages} 頁（共 ${total} 日）`;
+  document.getElementById('ld-prev').disabled = LD_PAGE <= 1;
+  document.getElementById('ld-next').disabled = LD_PAGE >= totalPages;
+}
+
+function updateDeviceBadge() {
+  const b = document.getElementById('dev-badge');
+  if (b) b.textContent = window.innerWidth <= 768 ? '📱 手機 App 版' : '💻 電腦專業版';
+}
+
+if (window.innerWidth <= 768) {
+  togglePreset('live');
+  togglePreset('bt');
+} else {
+  renderChart('live');
+}
+updateDeviceBadge();
+window.addEventListener('resize', () => {
+  updateDeviceBadge();
+  const activeTab = document.querySelector('.tab-pane.active');
+  if (!activeTab) return;
+  if (activeTab.id === 'tab-live') renderChart('live');
+  else if (activeTab.id === 'tab-backtest') renderChart('bt');
+});
+</script>
+</body>
+</html>
